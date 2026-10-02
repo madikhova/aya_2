@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QAMQOR 2.0 | Азамат</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-body">
+
+<aside class="sidebar">
+    <div class="sidebar-logo">
+        <h2>🛡️ QAMQOR <span>2.0</span></h2>
+        <p>Азамат порталы</p>
+    </div>
+
+    <nav class="nav-menu">
+        <button class="nav-item active" onclick="showSection('home', this)">
+            🏠 Басты бет
+        </button>
+
+        <button class="nav-item" onclick="showSection('newRequest', this)">
+            🚨 Оқиға туралы хабарлау
+        </button>
+
+        <button class="nav-item" onclick="showSection('requests', this)">
+            📋 Менің өтініштерім
+        </button>
+
+        <button class="nav-item" onclick="showSection('chat', this)">
+            💬 102 операторымен чат
+        </button>
+
+        <button class="nav-item" onclick="showSection('help', this)">
+            ℹ️ Көмек
+        </button>
+    </nav>
+</aside>
+
+
+<main class="dashboard-main">
+
+    <header class="topbar">
+        <div>
+            <h2>Азаматтың жеке кабинеті</h2>
+        </div>
+
+        <div class="topbar-right">
+            <span>🔔</span>
+
+            <div class="user-avatar">👤</div>
+
+            <div>
+                <strong>Азамат</strong>
+                <div style="font-size:11px;color:#758ba0;">
+                    QAMQOR қолданушысы
+                </div>
+            </div>
+
+            <button class="nav-item" onclick="logout()">
+                Шығу
+            </button>
+        </div>
+    </header>
+
+
+    <div class="content">
+
+        <!-- БАСТЫ БЕТ -->
+
+        <section id="home" class="citizen-section">
+
+            <div class="page-title">
+                <h1>Қайырлы күн! 👋</h1>
+                <p>
+                    QAMQOR 2.0 қауіпсіздік платформасына қош келдіңіз
+                </p>
+            </div>
+
+            <div class="emergency-card">
+
+                <div>
+                    <span class="emergency-label">
+                        ЖЕДЕЛ ЖАҒДАЙ
+                    </span>
+
+                    <h2>Шұғыл көмек қажет пе?</h2>
+
+                    <p>
+                        Өмірге немесе денсаулыққа тікелей қауіп
+                        төнген жағдайда 102 қызметіне хабарласыңыз.
+                    </p>
+                </div>
+
+                <a class="call102-btn" href="tel:102">
+                    📞 102-ге қоңырау шалу
+                </a>
+
+            </div>
+
+
+            <h3 class="section-title">Жылдам әрекеттер</h3>
+
+            <div class="quick-grid">
+
+                <button class="quick-card"
+                        onclick="showSection('newRequest')">
+                    <span>🚨</span>
+                    <strong>Оқиға туралы хабарлау</strong>
+                    <small>
+                        Оқиға туралы ақпаратты 102 операторына жіберу
+                    </small>
+                </button>
+
+                <button class="quick-card"
+                        onclick="showSection('requests')">
+                    <span>📋</span>
+                    <strong>Менің өтініштерім</strong>
+                    <small>
+                        Жіберілген өтініштердің мәртебесін тексеру
+                    </small>
+                </button>
+
+                <button class="quick-card"
+                        onclick="showSection('chat')">
+                    <span>💬</span>
+                    <strong>Кері байланыс</strong>
+                    <small>
+                        102 операторымен хабарласу
+                    </small>
+                </button>
+
+            </div>
+
+
+            <div class="stats-grid citizen-stats">
+
+                <div class="stat-card">
+                    <div class="icon">📨</div>
+                    <strong id="totalRequests">0</strong>
+                    <span>Барлық өтініш</span>
+                </div>
+
+                <div class="stat-card">
+                    <div class="icon">⏳</div>
+                    <strong id="activeRequests">0</strong>
+                    <span>Өңделуде</span>
+                </div>
+
+                <div class="stat-card">
+                    <div class="icon">🚔</div>
+                    <strong id="patrolRequests">0</strong>
+                    <span>Патруль тағайындалды</span>
+                </div>
+
+                <div class="stat-card">
+                    <div class="icon">✅</div>
+                    <strong id="completedRequests">0</strong>
+                    <span>Аяқталды</span>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ЖАҢА ӨТІНІШ -->
+
+        <section id="newRequest"
+                 class="citizen-section"
+                 style="display:none;">
+
+            <div class="page-title">
+                <h1>🚨 Оқиға туралы хабарлау</h1>
+
+                <p>
+                    Оқиға туралы ақпаратты мүмкіндігінше нақты толтырыңыз.
+                </p>
+            </div>
+
+
+            <div class="card request-form-card">
+
+                <form id="requestForm"
+                      class="dashboard-form"
+                      onsubmit="submitRequest(event)">
+
+                    <div class="form-two">
+
+                        <div>
+                            <label>Оқиға санаты</label>
+
+                            <select id="category" required>
+                                <option value="">
+                                    Санатты таңдаңыз
+                                </option>
+
+                                <option>Жол-көлік оқиғасы</option>
+                                <option>Ұрлық</option>
+                                <option>Қоғамдық тәртіп</option>
+                                <option>Төбелес</option>
+                                <option>Күдікті жағдай</option>
+                                <option>Жоғалған адам</option>
+                                <option>Басқа</option>
+                            </select>
+                        </div>
+
+
+                        <div>
+                            <label>Қауіптілік деңгейі</label>
+
+                            <select id="priority" required>
+                                <option value="Орташа">
+                                    Орташа
+                                </option>
+
+                                <option value="Жоғары">
+                                    Жоғары
+                                </option>
+
+                                <option value="Шұғыл">
+                                    Шұғыл
+                                </option>
+                            </select>
+                        </div>
+
+                    </div>
+
+
+                    <div>
+                        <label>📍 Оқиға болған мекенжай</label>
+
+                        <input
+                            id="address"
+                            type="text"
+                            placeholder="Мысалы: Абай даңғылы, 57"
+                            required>
+                    </div>
+
+
+                    <div>
+                        <label>Оқиғаның сипаттамасы</label>
+
+                        <textarea
+                            id="description"
+                            placeholder="Не болғанын толық сипаттаңыз..."
+                            required></textarea>
+                    </div>
+
+
+                    <div>
+                        <label>
+                            Байланыс телефоны
+                        </label>
+
+                        <input
+                            id="phone"
+                            type="tel"
+                            placeholder="+7 7XX XXX XX XX">
+                    </div>
+
+
+                    <div class="file-demo">
+                        📎 Фото немесе бейнематериал
+
+                        <input
+                            type="file"
+                            id="evidence"
+                            accept="image/*,video/*">
+                    </div>
+
+
+                    <div class="warning-box">
+                        ⚠️ Жалған ақпарат бермеңіз.
+                        Бұл QAMQOR 2.0 оқу жобасының
+                        демонстрациялық өтініш жүйесі.
+                    </div>
+
+
+                    <button
+                        type="submit"
+                        class="primary-btn submit-request-btn">
+
+                        🚨 Өтінішті 102 операторына жіберу
+
+                    </button>
+
+                </form>
+
+            </div>
+
+        </section>
+
+
+        <!-- ӨТІНІШТЕР -->
+
+        <section id="requests"
+                 class="citizen-section"
+                 style="display:none;">
+
+            <div class="page-title">
+                <h1>📋 Менің өтініштерім</h1>
+                <p>Өтініштердің орындалу барысын бақылаңыз.</p>
+            </div>
+
+            <div id="requestList"></div>
+
+        </section>
+
+
+        <!-- ЧАТ -->
+
+        <section id="chat"
+                 class="citizen-section"
+                 style="display:none;">
+
+            <div class="page-title">
+                <h1>💬 102 операторымен байланыс</h1>
+                <p>
+                    Өтініш бойынша қосымша ақпарат жіберуге болады.
+                </p>
+            </div>
+
+            <div class="chat-layout">
+
+                <div class="chat-header">
+                    <div class="operator-avatar">🎧</div>
+
+                    <div>
+                        <strong>102 операторы</strong>
+                        <p>● Байланыста</p>
+                    </div>
+                </div>
+
+
+                <div id="chatMessages" class="chat-messages">
+
+                    <div class="message operator-message">
+                        <strong>102 операторы</strong>
+                        <p>
+                            Сәлеметсіз бе! QAMQOR 102 байланыс
+                            орталығы. Сұрағыңызды жазыңыз.
+                        </p>
+                    </div>
+
+                </div>
+
+
+                <div class="chat-input">
+
+                    <input
+                        id="chatInput"
+                        type="text"
+                        placeholder="Хабарлама жазыңыз...">
+
+                    <button onclick="sendCitizenMessage()">
+                        Жіберу ➤
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- КӨМЕК -->
+
+        <section id="help"
+                 class="citizen-section"
+                 style="display:none;">
+
+            <div class="page-title">
+                <h1>ℹ️ Көмек және ақпарат</h1>
+            </div>
+
+            <div class="card">
+                <h3>QAMQOR 2.0 қалай жұмыс істейді?</h3>
+
+                <div class="process-line">
+
+                    <div>
+                        <span>1</span>
+                        <strong>Өтініш</strong>
+                        <p>Азамат оқиға туралы хабарлайды.</p>
+                    </div>
+
+                    <div>→</div>
+
+                    <div>
+                        <span>2</span>
+                        <strong>102</strong>
+                        <p>Оператор өтінішті қабылдайды.</p>
+                    </div>
+
+                    <div>→</div>
+
+                    <div>
+                        <span>3</span>
+                        <strong>Патруль</strong>
+                        <p>Патрульге тапсырма беріледі.</p>
+                    </div>
+
+                    <div>→</div>
+
+                    <div>
+                        <span>4</span>
+                        <strong>Нәтиже</strong>
+                        <p>Азамат мәртебені бақылайды.</p>
+                    </div>
+
+                </div>
+            </div>
+
+        </section>
+
+    </div>
+</main>
+
+
+<div id="notification" class="notification"></div>
+
+<script src="js/app.js"></script>
+<script src="js/citizen.js"></script>
+
+</body>
+</html>

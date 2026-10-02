@@ -3,53 +3,41 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QAMQOR 2.0</title>
-
+    <title>QAMQOR 2.0 | Қауіпсіздік жүйесі</title>
     <link rel="stylesheet" href="css/style.css">
-
-    <link rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 
-<body class="login-body">
+<body class="login-page">
 
-<div class="login-container">
+<div class="login-wrapper">
 
-    <section class="hero">
-
+    <section class="login-hero">
         <div class="brand">
-            <div class="shield">
-                <i class="fa-solid fa-shield-halved"></i>
-            </div>
-
+            <div class="brand-icon">🛡️</div>
             <div>
                 <h2>QAMQOR <span>2.0</span></h2>
-                <small>Emergency & Police Management System</small>
+                <p>Бірыңғай қауіпсіздік платформасы</p>
             </div>
         </div>
 
         <div class="hero-content">
-
-            <span class="badge">
-                DIGITAL SAFETY PLATFORM
-            </span>
+            <div class="system-label">ЦИФРЛЫҚ ҚАУІПСІЗДІК ЖҮЙЕСІ</div>
 
             <h1>
                 Қауіпсіз қоғам —<br>
-                бірлескен жауапкершілік
+                ортақ жауапкершілік
             </h1>
 
-            <p>
+            <p class="hero-description">
                 Азаматтар, 102 операторлары және полиция
                 қызметкерлері арасындағы бірыңғай цифрлық
                 байланыс платформасы.
             </p>
 
-            <div class="features">
-
+            <div class="hero-statistics">
                 <div>
                     <strong>24/7</strong>
-                    <span>Мониторинг</span>
+                    <span>Үздіксіз жұмыс</span>
                 </div>
 
                 <div>
@@ -59,96 +47,114 @@
 
                 <div>
                     <strong>LIVE</strong>
-                    <span>Өтініш статусы</span>
+                    <span>Өтініш мәртебесі</span>
                 </div>
-
             </div>
-
         </div>
-
     </section>
 
 
-    <section class="login-panel">
+    <section class="login-section">
 
-        <div class="login-box">
+        <div class="login-card">
 
             <div class="login-logo">
-                <i class="fa-solid fa-shield-halved"></i>
-
-                <h2>QAMQOR 2.0</h2>
-
+                <div class="big-shield">🛡️</div>
+                <h2>QAMQOR <span>2.0</span></h2>
                 <p>Жүйеге кіру</p>
             </div>
 
-            <div class="role-tabs">
+            <div class="role-selector">
 
-                <button class="role active"
-                        onclick="selectRole(this,'citizen')">
-                    Азамат
+                <button
+                    class="role-btn active"
+                    data-role="citizen"
+                    onclick="selectRole(this, 'citizen')">
+                    👤 Азамат
                 </button>
 
-                <button class="role"
-                        onclick="selectRole(this,'operator')">
-                    102 Оператор
+                <button
+                    class="role-btn"
+                    data-role="operator"
+                    onclick="selectRole(this, 'operator')">
+                    🎧 102 операторы
                 </button>
 
-                <button class="role"
-                        onclick="selectRole(this,'police')">
-                    Полиция
+                <button
+                    class="role-btn"
+                    data-role="police"
+                    onclick="selectRole(this, 'police')">
+                    👮 Полиция
                 </button>
 
             </div>
 
-            <label>Логин</label>
+            <div class="form-group">
+                <label>Логин</label>
 
-            <div class="input-box">
-                <i class="fa-regular fa-user"></i>
+                <div class="input-wrapper">
+                    <span>👤</span>
 
-                <input id="login"
-                       type="text"
-                       placeholder="Логин енгізіңіз">
+                    <input
+                        type="text"
+                        id="login"
+                        placeholder="Логинді енгізіңіз"
+                        autocomplete="username">
+                </div>
             </div>
 
-            <label>Құпиясөз</label>
 
-            <div class="input-box">
-                <i class="fa-solid fa-lock"></i>
+            <div class="form-group">
+                <label>Құпиясөз</label>
 
-                <input id="password"
-                       type="password"
-                       placeholder="Құпиясөз">
+                <div class="input-wrapper">
+                    <span>🔒</span>
 
-                <i class="fa-regular fa-eye"
-                   onclick="togglePassword()"></i>
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="Құпиясөзді енгізіңіз"
+                        autocomplete="current-password">
+
+                    <button
+                        class="password-toggle"
+                        type="button"
+                        onclick="togglePassword()">
+                        👁
+                    </button>
+                </div>
             </div>
 
-            <p id="error"></p>
+            <div id="loginError" class="login-error"></div>
 
-            <button class="login-btn"
-                    onclick="loginUser()">
-
-                Жүйеге кіру
-                <i class="fa-solid fa-arrow-right"></i>
-
+            <button
+                class="main-login-btn"
+                onclick="loginUser()">
+                Жүйеге кіру →
             </button>
 
-            <div class="demo">
 
-                <p>Demo аккаунттар</p>
+            <div class="demo-accounts">
+                <p>Демонстрациялық аккаунттар</p>
 
-                <small>
-                    Азамат: citizen / 1234
-                </small>
+                <div class="demo-row">
+                    <span>👤 Азамат</span>
+                    <code>citizen / 1234</code>
+                </div>
 
-                <small>
-                    102: operator / 1234
-                </small>
+                <div class="demo-row">
+                    <span>🎧 102 операторы</span>
+                    <code>operator / 1234</code>
+                </div>
 
-                <small>
-                    Полиция: police / 1234
-                </small>
+                <div class="demo-row">
+                    <span>👮 Полиция</span>
+                    <code>police / 1234</code>
+                </div>
+            </div>
 
+            <div class="security-message">
+                🔐 Бұл оқу мақсатындағы демонстрациялық жүйе
             </div>
 
         </div>
@@ -158,6 +164,5 @@
 </div>
 
 <script src="js/app.js"></script>
-
 </body>
 </html>
