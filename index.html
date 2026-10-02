@@ -1,829 +1,163 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="kk">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student Portal</title>
+    <title>QAMQOR 2.0</title>
+
+    <link rel="stylesheet" href="css/style.css">
 
     <link rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-
-    <link rel="stylesheet" href="style.css">
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 
-<body>
+<body class="login-body">
 
-<!-- LOGIN -->
-<section id="loginPage" class="login-page">
+<div class="login-container">
 
-    <div class="login-card">
+    <section class="hero">
 
-        <div class="logo">
-            <div class="logo-circle">P</div>
+        <div class="brand">
+            <div class="shield">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+
             <div>
-                <h2>PLATONUS</h2>
-                <small>Информационная система<br>управления процессом обучения</small>
+                <h2>QAMQOR <span>2.0</span></h2>
+                <small>Emergency & Police Management System</small>
             </div>
         </div>
 
-        <h1>Войти в личный кабинет</h1>
+        <div class="hero-content">
 
-        <div class="login-tabs">
-            <button class="tab active">Логин и пароль</button>
-            <button class="tab">Вход по ЭЦП</button>
-        </div>
+            <span class="badge">
+                DIGITAL SAFETY PLATFORM
+            </span>
 
-        <select class="input">
-            <option>Русский</option>
-            <option>Қазақша</option>
-            <option>English</option>
-        </select>
+            <h1>
+                Қауіпсіз қоғам —<br>
+                бірлескен жауапкершілік
+            </h1>
 
-        <label>ЛОГИН</label>
+            <p>
+                Азаматтар, 102 операторлары және полиция
+                қызметкерлері арасындағы бірыңғай цифрлық
+                байланыс платформасы.
+            </p>
 
-        <input
-            id="username"
-            class="input"
-            type="text"
-            placeholder="Логин"
-        >
+            <div class="features">
 
-        <div class="password-title">
-            <label>ПАРОЛЬ</label>
-            <span>Забыли пароль?</span>
-        </div>
-
-        <div class="password-box">
-
-            <input
-                id="password"
-                type="password"
-                placeholder="Пароль"
-            >
-
-            <i
-                id="eye"
-                class="fa-regular fa-eye-slash"
-                onclick="showPassword()"
-            ></i>
-
-        </div>
-
-        <p id="loginError"></p>
-
-        <button
-            class="login-btn"
-            onclick="login()"
-        >
-            Войти
-        </button>
-
-        <div class="additional">
-            <span></span>
-            Дополнительно
-            <span></span>
-        </div>
-
-        <div class="extra-links">
-            Авторизация для отчисленных и выпускников
-            <br>
-            Регистрация абитуриентов
-        </div>
-
-    </div>
-
-</section>
-
-
-<!-- PORTAL -->
-<section id="portal" class="portal hidden">
-
-    <!-- HEADER -->
-    <header>
-
-        <button
-            class="hamburger"
-            onclick="toggleSidebar()"
-        >
-            <i class="fa-solid fa-bars"></i>
-        </button>
-
-        <button
-            class="site-map-button"
-            onclick="showPage('siteMap')"
-        >
-            <i class="fa-solid fa-sitemap"></i>
-            <span>Карта<br>сайта</span>
-        </button>
-
-        <div class="header-right">
-
-            <div class="languages">
-                KZ |
-                <b>RU</b> |
-                EN
-            </div>
-
-            <i class="fa-regular fa-lightbulb"></i>
-
-            <div class="notification">
-                <i class="fa-regular fa-envelope"></i>
-            </div>
-
-            <div class="notification">
-                <i class="fa-regular fa-bell"></i>
-                <span>30</span>
-            </div>
-
-            <div class="profile-mini">
-                <div class="avatar">
-                    <i class="fa-solid fa-user"></i>
+                <div>
+                    <strong>24/7</strong>
+                    <span>Мониторинг</span>
                 </div>
 
                 <div>
-                    <strong>Аягоз Мадихова</strong>
-                    <small>Студент</small>
-                </div>
-            </div>
-
-        </div>
-
-    </header>
-
-
-    <!-- SIDEBAR -->
-    <aside id="sidebar">
-
-        <div
-            class="sidebar-item active-menu"
-            onclick="showPage('home')"
-        >
-            <i class="fa-solid fa-house"></i>
-            Главная
-        </div>
-
-        <div
-            class="sidebar-item"
-            onclick="showPage('calendar')"
-        >
-            <i class="fa-regular fa-calendar"></i>
-            Академический календарь
-        </div>
-
-        <div
-            class="sidebar-item"
-            onclick="showPage('auditorium')"
-        >
-            <i class="fa-solid fa-display"></i>
-            Учебная аудитория
-        </div>
-
-        <div
-            class="sidebar-item"
-            onclick="showPage('schedule')"
-        >
-            <i class="fa-regular fa-clock"></i>
-            Расписание
-        </div>
-
-        <div
-            class="sidebar-item"
-            onclick="showPage('journal')"
-        >
-            <i class="fa-solid fa-book"></i>
-            Журнал оценок
-        </div>
-
-        <div
-            class="sidebar-item"
-            onclick="showPage('testing')"
-        >
-            <i class="fa-solid fa-list-check"></i>
-            Тестирование
-        </div>
-
-        <div
-            class="sidebar-item"
-            onclick="showPage('transcript')"
-        >
-            <i class="fa-solid fa-file-lines"></i>
-            Транскрипт
-        </div>
-
-        <div
-            class="sidebar-item"
-            onclick="showPage('gpa')"
-        >
-            <i class="fa-solid fa-calculator"></i>
-            GPA калькулятор
-        </div>
-
-        <div
-            class="sidebar-item"
-            onclick="logout()"
-        >
-            <i class="fa-solid fa-right-from-bracket"></i>
-            Выйти
-        </div>
-
-    </aside>
-
-
-    <!-- CONTENT -->
-    <main>
-
-        <!-- HOME -->
-        <section id="home" class="page active-page">
-
-            <h1>Главная</h1>
-
-            <div class="dashboard-grid">
-
-                <div class="stat-card">
-                    <small>Текущий семестр</small>
-                    <strong>Осенний 2026–2027</strong>
-                </div>
-
-                <div class="stat-card">
-                    <small>Средний балл (GPA)</small>
-                    <strong class="blue">3.72</strong>
-                </div>
-
-                <div class="stat-card">
-                    <small>Зарегистрировано</small>
-                    <strong class="blue">6</strong>
-                    <small>дисциплин</small>
-                </div>
-
-                <div class="stat-card">
-                    <small>Задолженности</small>
-                    <strong class="red">0</strong>
-                </div>
-
-            </div>
-
-
-            <div class="home-columns">
-
-                <div class="content-card">
-
-                    <h2>
-                        <i class="fa-regular fa-calendar"></i>
-                        Расписание на сегодня
-                    </h2>
-
-                    <div class="lesson">
-                        <span>08:00 – 09:30</span>
-                        <div>
-                            <strong>Криминология</strong>
-                            <small>Ауд. 301</small>
-                        </div>
-                    </div>
-
-                    <div class="lesson">
-                        <span>10:00 – 11:30</span>
-                        <div>
-                            <strong>Python для анализа данных</strong>
-                            <small>Ауд. 215</small>
-                        </div>
-                    </div>
-
-                    <div class="lesson">
-                        <span>13:00 – 14:30</span>
-                        <div>
-                            <strong>Кибербезопасность</strong>
-                            <small>Ауд. 407</small>
-                        </div>
-                    </div>
-
-                    <div class="lesson">
-                        <span>15:00 – 16:30</span>
-                        <div>
-                            <strong>Английский язык</strong>
-                            <small>Ауд. 112</small>
-                        </div>
-                    </div>
-
-                </div>
-
-
-                <div class="content-card">
-
-                    <h2>Объявления</h2>
-
-                    <div class="announcement">
-                        <span>29.09.2026</span>
-                        График промежуточной аттестации
-                    </div>
-
-                    <div class="announcement">
-                        <span>25.09.2026</span>
-                        Открыта регистрация на дисциплины
-                    </div>
-
-                    <div class="announcement">
-                        <span>20.09.2026</span>
-                        Изменения в расписании
-                    </div>
-
-                    <div class="announcement">
-                        <span>18.09.2026</span>
-                        Проведение анкетирования студентов
-                    </div>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- SITE MAP -->
-        <section id="siteMap" class="page">
-
-            <h1>Карта сайта</h1>
-
-            <div class="map-card">
-
-                <h2>
-                    <i class="fa-solid fa-display"></i>
-                    Учебный процесс
-                </h2>
-
-                <a onclick="showPage('calendar')">
-                    Академический календарь
-                </a>
-
-                <a>Индивидуальный учебный план</a>
-
-                <a onclick="showPage('auditorium')">
-                    Учебная аудитория
-                </a>
-
-                <a onclick="showPage('schedule')">
-                    Расписание
-                </a>
-
-                <a onclick="showPage('journal')">
-                    Журнал оценок
-                </a>
-
-                <a onclick="showPage('testing')">
-                    Тестирование
-                </a>
-
-                <a>Апелляции</a>
-
-                <a onclick="showPage('transcript')">
-                    Транскрипт
-                </a>
-
-                <a>Онлайн-регистрация на дисциплины</a>
-
-
-                <h2>
-                    <i class="fa-solid fa-book-open"></i>
-                    Учебные материалы
-                </h2>
-
-                <a>УМКД</a>
-                <a>УМК</a>
-                <a>Библиотека</a>
-
-
-                <h2>
-                    <i class="fa-solid fa-hand-holding"></i>
-                    Заявления
-                </h2>
-
-                <a>Личный кабинет</a>
-                <a>Информационная поддержка</a>
-
-
-                <h2>
-                    <i class="fa-solid fa-clipboard-check"></i>
-                    Анкетирование
-                </h2>
-
-                <a>Анкеты</a>
-
-
-                <h2>
-                    <i class="fa-solid fa-users"></i>
-                    Социальная деятельность обучающихся
-                </h2>
-
-                <a>Студенческие объединения</a>
-                <a>Мероприятия студенческих объединений</a>
-
-
-                <h2>
-                    <i class="fa-solid fa-table-cells"></i>
-                    Дополнительно
-                </h2>
-
-                <a onclick="showPage('gpa')">
-                    GPA калькулятор
-                </a>
-
-                <a>Научно-исследовательская работа</a>
-                <a>Публикации</a>
-
-            </div>
-
-        </section>
-
-
-        <!-- CALENDAR -->
-        <section id="calendar" class="page">
-
-            <h1>Академический календарь на 2026 - 2027 учебный год</h1>
-
-            <h2>
-                Бакалавриат (4 г.о.) 2024 г.п.
-                (на 2026-2027 уч. год) МВД
-            </h2>
-
-            <div class="calendar-grid">
-
-                <div class="calendar-card">
-
-                    <h2>
-                        Период теоретического обучения
-                        осеннего семестра
-                    </h2>
-
-                    <table>
-                        <tr>
-                            <td>Начало семестра</td>
-                            <td>1 сентября</td>
-                        </tr>
-
-                        <tr>
-                            <td>Конец семестра</td>
-                            <td>6 декабря</td>
-                        </tr>
-
-                        <tr>
-                            <td>Всего недель</td>
-                            <td>14</td>
-                        </tr>
-                    </table>
-
-                    <h2>Перерегистрация</h2>
-
-                    <table>
-                        <tr>
-                            <td>Регистрация</td>
-                            <td>24 августа - 14 сентября</td>
-                        </tr>
-                    </table>
-
-                </div>
-
-
-                <div class="calendar-card">
-
-                    <h2>
-                        Период теоретического обучения
-                        весеннего семестра
-                    </h2>
-
-                    <table>
-                        <tr>
-                            <td>Начало семестра</td>
-                            <td>11 января</td>
-                        </tr>
-
-                        <tr>
-                            <td>Конец семестра</td>
-                            <td>25 апреля</td>
-                        </tr>
-
-                        <tr>
-                            <td>Всего недель</td>
-                            <td>15</td>
-                        </tr>
-                    </table>
-
-                    <h2>Регистрация</h2>
-
-                    <table>
-                        <tr>
-                            <td>Регистрация на дисциплины</td>
-                            <td>14-20 декабря</td>
-                        </tr>
-                    </table>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- AUDITORIUM -->
-        <section id="auditorium" class="page">
-
-            <h1>Учебная аудитория</h1>
-
-            <div class="filters">
-
-                <div>
-                    <label>ГОД</label>
-                    <select>
-                        <option>2026-2027</option>
-                    </select>
+                    <strong>102</strong>
+                    <span>Жедел байланыс</span>
                 </div>
 
                 <div>
-                    <label>АКАДЕМИЧЕСКИЙ ПЕРИОД</label>
-                    <select>
-                        <option>1</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label>СТАТУС</label>
-                    <select>
-                        <option>Все</option>
-                    </select>
+                    <strong>LIVE</strong>
+                    <span>Өтініш статусы</span>
                 </div>
 
             </div>
 
-            <div class="table-wrapper">
+        </div>
 
-                <table class="data-table">
+    </section>
 
-                    <thead>
-                    <tr>
-                        <th>ДИСЦИПЛИНА</th>
-                        <th>УЧЕБНЫЙ ПОТОК</th>
-                        <th>СТАТУС</th>
-                        <th>ПРЕПОДАВАТЕЛЬ</th>
-                    </tr>
-                    </thead>
 
-                    <tbody>
+    <section class="login-panel">
 
-                    <tr>
-                        <td>Продвинутый курс Back-End разработки 2 и DevOps</td>
-                        <td>PKBERD 142152-3-CH</td>
-                        <td>Контактный час</td>
-                        <td>Сейдазимов С.Б.</td>
-                    </tr>
+        <div class="login-box">
 
-                    <tr>
-                        <td>Криминология</td>
-                        <td>LAW2101-1</td>
-                        <td>Контактный час</td>
-                        <td>Нуртаева Ж.К.</td>
-                    </tr>
+            <div class="login-logo">
+                <i class="fa-solid fa-shield-halved"></i>
 
-                    <tr>
-                        <td>Кибербезопасность</td>
-                        <td>CYB2203</td>
-                        <td>Контактный час</td>
-                        <td>Иманкулова А.Т.</td>
-                    </tr>
+                <h2>QAMQOR 2.0</h2>
 
-                    </tbody>
-
-                </table>
-
+                <p>Жүйеге кіру</p>
             </div>
 
-        </section>
+            <div class="role-tabs">
 
+                <button class="role active"
+                        onclick="selectRole(this,'citizen')">
+                    Азамат
+                </button>
 
-        <!-- SCHEDULE -->
-        <section id="schedule" class="page">
+                <button class="role"
+                        onclick="selectRole(this,'operator')">
+                    102 Оператор
+                </button>
 
-            <h1>Расписание</h1>
-
-            <div class="filters">
-
-                <select>
-                    <option>Осенний 2026-2027</option>
-                </select>
-
-                <button class="red-button">
-                    Неделя
+                <button class="role"
+                        onclick="selectRole(this,'police')">
+                    Полиция
                 </button>
 
             </div>
 
-            <div class="table-wrapper">
+            <label>Логин</label>
 
-                <table class="data-table schedule-table">
+            <div class="input-box">
+                <i class="fa-regular fa-user"></i>
 
-                    <thead>
-                    <tr>
-                        <th>Время</th>
-                        <th>Понедельник</th>
-                        <th>Вторник</th>
-                        <th>Среда</th>
-                        <th>Четверг</th>
-                        <th>Пятница</th>
-                    </tr>
-                    </thead>
+                <input id="login"
+                       type="text"
+                       placeholder="Логин енгізіңіз">
+            </div>
 
-                    <tbody>
+            <label>Құпиясөз</label>
 
-                    <tr>
-                        <td>08:00–09:30</td>
-                        <td>Криминология<br><small>Ауд. 301</small></td>
-                        <td></td>
-                        <td>Уголовное право<br><small>Ауд. 210</small></td>
-                        <td></td>
-                        <td>Казахский язык<br><small>Ауд. 105</small></td>
-                    </tr>
+            <div class="input-box">
+                <i class="fa-solid fa-lock"></i>
 
-                    <tr>
-                        <td>09:45–11:15</td>
-                        <td>Python для анализа данных<br><small>Ауд. 215</small></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td>IT-стартап<br><small>Ауд. 403</small></td>
-                    </tr>
+                <input id="password"
+                       type="password"
+                       placeholder="Құпиясөз">
 
-                    <tr>
-                        <td>11:30–13:00</td>
-                        <td>Кибербезопасность<br><small>Ауд. 407</small></td>
-                        <td></td>
-                        <td>Философия<br><small>Ауд. 318</small></td>
-                        <td></td>
-                        <td>История алгебры<br><small>Ауд. 202</small></td>
-                    </tr>
+                <i class="fa-regular fa-eye"
+                   onclick="togglePassword()"></i>
+            </div>
 
-                    <tr>
-                        <td>14:00–15:30</td>
-                        <td>Английский язык<br><small>Ауд. 112</small></td>
-                        <td></td>
-                        <td>Казахский язык<br><small>Ауд. 105</small></td>
-                        <td></td>
-                        <td></td>
-                    </tr>
+            <p id="error"></p>
 
-                    </tbody>
+            <button class="login-btn"
+                    onclick="loginUser()">
 
-                </table>
+                Жүйеге кіру
+                <i class="fa-solid fa-arrow-right"></i>
+
+            </button>
+
+            <div class="demo">
+
+                <p>Demo аккаунттар</p>
+
+                <small>
+                    Азамат: citizen / 1234
+                </small>
+
+                <small>
+                    102: operator / 1234
+                </small>
+
+                <small>
+                    Полиция: police / 1234
+                </small>
 
             </div>
 
-        </section>
+        </div>
 
+    </section>
 
-        <!-- JOURNAL -->
-        <section id="journal" class="page">
+</div>
 
-            <h1>Журнал обучающегося</h1>
-
-            <div class="filters">
-
-                <select>
-                    <option>2026-2027</option>
-                </select>
-
-                <select>
-                    <option>1 академический период</option>
-                </select>
-
-            </div>
-
-            <div class="table-wrapper">
-
-                <table class="data-table">
-
-                    <thead>
-                    <tr>
-                        <th>№</th>
-                        <th>Дисциплина</th>
-                        <th>РК1</th>
-                        <th>РК2</th>
-                        <th>СР</th>
-                        <th>Рейтинг</th>
-                        <th>Экзамен</th>
-                        <th>Итог</th>
-                        <th>Оценка</th>
-                    </tr>
-                    </thead>
-
-                    <tbody id="gradeTable"></tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-
-        <!-- TESTING -->
-        <section id="testing" class="page">
-
-            <h1>Тестирование</h1>
-
-            <div class="testing-card">
-
-                <button class="red-button">
-                    Правила прохождения тестирования и верификации
-                </button>
-
-                <button class="instruction">
-                    Инструкции пользователя
-                </button>
-
-                <p>
-                    На сегодня нет назначенных тестирований
-                </p>
-
-            </div>
-
-        </section>
-
-
-        <!-- TRANSCRIPT -->
-        <section id="transcript" class="page">
-
-            <h1>Транскрипт</h1>
-
-            <div class="table-wrapper">
-
-                <table class="data-table">
-
-                    <thead>
-                    <tr>
-                        <th>Код</th>
-                        <th>Дисциплина</th>
-                        <th>Кредиты</th>
-                        <th>Оценка</th>
-                        <th>Балл</th>
-                    </tr>
-                    </thead>
-
-                    <tbody id="transcriptTable"></tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-
-        <!-- GPA -->
-        <section id="gpa" class="page">
-
-            <h1>GPA калькулятор</h1>
-
-            <div class="gpa-layout">
-
-                <div class="table-wrapper">
-
-                    <table class="data-table">
-
-                        <thead>
-                        <tr>
-                            <th>Дисциплина</th>
-                            <th>Кредиты</th>
-                            <th>Оценка</th>
-                            <th>Балл</th>
-                        </tr>
-                        </thead>
-
-                        <tbody id="gpaTable"></tbody>
-
-                    </table>
-
-                </div>
-
-                <div class="gpa-result">
-
-                    <small>Результат</small>
-
-                    <h3>GPA</h3>
-
-                    <strong id="gpaResult">
-                        0.00
-                    </strong>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <footer>
-            © Student Portal 2026 — учебный демонстрационный проект
-        </footer>
-
-    </main>
-
-</section>
-
-<script src="script.js"></script>
+<script src="js/app.js"></script>
 
 </body>
 </html>
