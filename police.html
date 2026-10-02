@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>QAMQOR 2.0 | Патруль</title>
+
+    <link rel="stylesheet" href="css/style.css">
+    <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+<script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+</script>
+</head>
+
+<body class="police-page">
+
+<div class="police-layout">
+
+    <!-- ================= SIDEBAR ================= -->
+
+    <aside class="police-sidebar">
+
+        <div class="police-logo">
+            <div class="police-logo-icon">🛡️</div>
+
+            <div>
+                <h2>QAMQOR 2.0</h2>
+                <span>Патруль жүйесі</span>
+            </div>
+        </div>
+
+        <nav class="police-menu">
+
+            <button class="police-menu-item active"
+                    onclick="showPoliceSection('tasks', this)">
+                🏠
+                <span>Менің тапсырмаларым</span>
+            </button>
+
+            <button class="police-menu-item"
+                    onclick="showPoliceSection('map', this)">
+                🗺️
+                <span>Карта</span>
+            </button>
+
+            <button class="police-menu-item"
+                    onclick="showPoliceSection('navigation', this)">
+                🧭
+                <span>Навигация</span>
+            </button>
+
+            <button class="police-menu-item"
+                    onclick="showPoliceSection('materials', this)">
+                📁
+                <span>Іс материалдары</span>
+            </button>
+
+            <button class="police-menu-item"
+                    onclick="showPoliceSection('communication', this)">
+                💬
+                <span>Байланыс</span>
+            </button>
+
+        </nav>
+
+        <div class="police-sidebar-bottom">
+            <div class="online-status">
+                <span class="online-dot"></span>
+                Байланыста
+            </div>
+
+            <a href="index.html" class="logout-button">
+                Шығу
+            </a>
+        </div>
+
+    </aside>
+
+
+    <!-- ================= MAIN ================= -->
+
+    <main class="police-main">
+
+        <!-- HEADER -->
+
+        <header class="police-header">
+
+            <div>
+                <p class="header-small">
+                    QAMQOR 2.0 / Патруль
+                </p>
+
+                <h1 id="policePageTitle">
+                    Менің тапсырмаларым
+                </h1>
+            </div>
+
+            <div class="police-profile">
+
+                <div class="police-status">
+                    ● Кезекшілікте
+                </div>
+
+                <div class="police-avatar">
+                    👮
+                </div>
+
+                <div>
+                    <strong>Патруль №12</strong>
+                    <p>Алмалы ауданы</p>
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <!-- ================= TASKS ================= -->
+
+        <section id="tasks"
+                 class="police-section active">
+
+            <div class="police-welcome">
+
+                <div>
+                    <span>🚔 ПАТРУЛЬ №12</span>
+
+                    <h2>
+                        Қайырлы күн!
+                    </h2>
+
+                    <p>
+                        Сізге тағайындалған шақыртулар мен
+                        оқиғалардың жағдайын осы жерден
+                        басқара аласыз.
+                    </p>
+                </div>
+
+                <div class="shift-status">
+                    <span>Кезекшілік</span>
+                    <strong>08:00 – 20:00</strong>
+                </div>
+
+            </div>
+
+
+            <!-- STATISTICS -->
+
+            <div class="police-stat-grid">
+
+                <div class="police-stat-card">
+                    <span>Белсенді</span>
+                    <strong id="policeActiveCount">0</strong>
+                    <small>тапсырма</small>
+                </div>
+
+                <div class="police-stat-card">
+                    <span>Жолда</span>
+                    <strong id="policeRoadCount">0</strong>
+                    <small>шақырту</small>
+                </div>
+
+                <div class="police-stat-card">
+                    <span>Аяқталған</span>
+                    <strong id="policeDoneCount">0</strong>
+                    <small>бүгін</small>
+                </div>
+
+                <div class="police-stat-card">
+                    <span>Басымдық</span>
+                    <strong>Жоғары</strong>
+                    <small>ағымдағы</small>
+                </div>
+
+            </div>
+
+
+            <!-- TASK LIST -->
+
+            <div class="police-content-card">
+
+                <div class="police-card-header">
+
+                    <div>
+                        <h2>Менің тапсырмаларым</h2>
+                        <p>
+                            Оператор тағайындаған шақыртулар
+                        </p>
+                    </div>
+
+                    <button onclick="renderPoliceTasks()">
+                        ↻ Жаңарту
+                    </button>
+
+                </div>
+
+                <div id="policeTasks">
+                    <!-- police.js -->
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ================= MAP ================= -->
+
+        <section id="map"
+                 class="police-section">
+
+            <div class="police-content-card">
+
+                <h2>🗺️ Оқиғалар картасы</h2>
+
+                <p>
+                    Тағайындалған шақыртулардың орналасқан
+                    жерлері.
+                </p>
+
+                <div class="qamqor-map-wrapper">
+
+    <div class="map-search-panel">
+        <input
+            type="text"
+            id="mapSearch"
+            placeholder="Мекенжай бойынша іздеу..."
+        >
+
+        <button onclick="searchMapLocation()">
+            🔍 Іздеу
+        </button>
+    </div>
+
+    <div id="kazakhstanMap"></div>
+
+    <div class="map-legend">
+        <span>🔴 Шұғыл оқиға</span>
+        <span>🟠 Орташа</span>
+        <span>🔵 Патруль</span>
+    </div>
+
+</div>
+
+                    <div class="map-marker marker-blue">
+                        🚔
+                    </div>
+
+                    <div class="map-info-box">
+                        <strong>№10248 — ЖКО</strong>
+                        <span>Абай даңғылы, 57</span>
+                        <small>Басымдық: жоғары</small>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ================= NAVIGATION ================= -->
+
+        <section id="navigation"
+                 class="police-section">
+
+            <div class="police-content-card">
+
+                <h2>🧭 Оқиға орнына навигация</h2>
+
+                <div class="navigation-box">
+
+                    <div class="navigation-icon">
+                        🚔
+                    </div>
+
+                    <div>
+                        <span>Баратын мекенжай</span>
+
+                        <h3>Абай даңғылы, 57</h3>
+
+                        <p>
+                            Болжамды уақыт:
+                            <strong>5 минут</strong>
+                        </p>
+
+                        <p>
+                            Қашықтық:
+                            <strong>1.2 км</strong>
+                        </p>
+                    </div>
+
+                </div>
+
+                <button class="primary-police-button"
+                        onclick="alert('Навигация басталды')">
+                    Навигацияны бастау
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- ================= MATERIALS ================= -->
+
+        <section id="materials"
+                 class="police-section">
+
+            <div class="police-content-card">
+
+                <h2>📁 Оқиға материалдары</h2>
+
+                <p>
+                    Оқиға орнынан фото, видео және қосымша
+                    мәлімет тіркеу.
+                </p>
+
+                <div class="material-upload">
+
+                    <div>📷</div>
+
+                    <h3>Материал қосу</h3>
+
+                    <p>
+                        Фото немесе бейнематериал таңдаңыз
+                    </p>
+
+                    <input type="file"
+                           id="policeFile"
+                           accept="image/*,video/*">
+
+                </div>
+
+                <textarea
+                    class="police-textarea"
+                    placeholder="Оқиға туралы қосымша ақпарат..."
+                ></textarea>
+
+                <button class="primary-police-button"
+                        onclick="alert('Материал сақталды')">
+                    Материалды сақтау
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- ================= COMMUNICATION ================= -->
+
+        <section id="communication"
+                 class="police-section">
+
+            <div class="police-content-card">
+
+                <h2>💬 Оператормен байланыс</h2>
+
+                <div class="police-chat">
+
+                    <div class="chat-message operator-message">
+                        <strong>102 операторы</strong>
+                        <p>
+                            Патруль №12, жаңа шақырту
+                            тағайындалды.
+                        </p>
+                        <span>14:32</span>
+                    </div>
+
+                    <div class="chat-message patrol-message">
+                        <strong>Патруль №12</strong>
+                        <p>
+                            Қабылданды. Оқиға орнына
+                            бағыт алдық.
+                        </p>
+                        <span>14:33</span>
+                    </div>
+
+                </div>
+
+                <div class="chat-input-box">
+
+                    <input
+                        id="policeMessage"
+                        type="text"
+                        placeholder="Хабарлама жазыңыз...">
+
+                    <button onclick="sendPoliceMessage()">
+                        Жіберу
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+<script src="js/police.js"></script>
+
+<script>
+function showPoliceSection(sectionId, button) {
+
+    document
+        .querySelectorAll(".police-section")
+        .forEach(section => {
+            section.classList.remove("active");
+        });
+
+    document
+        .getElementById(sectionId)
+        .classList.add("active");
+    if (sectionId === "map") {
+
+    setTimeout(() => {
+
+        initKazakhstanMap();
+
+        if (qamqorMap) {
+            qamqorMap.invalidateSize();
+        }
+
+    }, 100);
+}
+
+
+    document
+        .querySelectorAll(".police-menu-item")
+        .forEach(item => {
+            item.classList.remove("active");
+        });
+
+    button.classList.add("active");
+
+
+    const titles = {
+        tasks: "Менің тапсырмаларым",
+        map: "Оқиғалар картасы",
+        navigation: "Навигация",
+        materials: "Іс материалдары",
+        communication: "Байланыс"
+    };
+
+    document.getElementById("policePageTitle")
+        .textContent = titles[sectionId];
+}
+
+
+function sendPoliceMessage() {
+
+    const input =
+        document.getElementById("policeMessage");
+
+    const chat =
+        document.querySelector(".police-chat");
+
+    const text = input.value.trim();
+
+    if (!text) return;
+
+    const message =
+        document.createElement("div");
+
+    message.className =
+        "chat-message patrol-message";
+
+    message.innerHTML = `
+        <strong>Патруль №12</strong>
+        <p>${text}</p>
+        <span>
+            ${new Date().toLocaleTimeString(
+                "kk-KZ",
+                {
+                    hour: "2-digit",
+                    minute: "2-digit"
+                }
+            )}
+        </span>
+    `;
+
+    chat.appendChild(message);
+
+    input.value = "";
+
+    chat.scrollTop = chat.scrollHeight;
+}
+</script>
+
+</body>
+</html>

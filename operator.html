@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QAMQOR 2.0 | 102 операторы</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-body">
+
+<aside class="sidebar">
+    <div class="sidebar-logo">
+        <h2>🛡️ QAMQOR <span>2.0</span></h2>
+        <p>102 жедел басқару орталығы</p>
+    </div>
+
+    <nav class="nav-menu">
+        <button class="nav-item active"
+                onclick="showOperatorSection('dashboard', this)">
+            📊 Басқару тақтасы
+        </button>
+
+        <button class="nav-item"
+                onclick="showOperatorSection('calls', this)">
+            🚨 Жаңа шақыртулар
+            <span id="newCallsBadge" class="menu-badge">0</span>
+        </button>
+
+        <button class="nav-item"
+                onclick="showOperatorSection('allIncidents', this)">
+            📋 Барлық оқиғалар
+        </button>
+
+        <button class="nav-item"
+                onclick="showOperatorSection('patrols', this)">
+            🚔 Патрульдер
+        </button>
+
+        <button class="nav-item"
+                onclick="showOperatorSection('operatorChat', this)">
+            💬 Азаматпен чат
+        </button>
+
+        <button class="nav-item"
+                onclick="showOperatorSection('analytics', this)">
+            📈 Аналитика
+        </button>
+    </nav>
+</aside>
+
+
+<main class="dashboard-main">
+
+<header class="topbar">
+
+    <div>
+        <h2>102 жедел басқару орталығы</h2>
+        <small class="online-text">
+            ● Жүйе қалыпты жұмыс істеп тұр
+        </small>
+    </div>
+
+    <div class="topbar-right">
+        <span class="live-indicator">LIVE</span>
+        🔔
+
+        <div class="user-avatar">🎧</div>
+
+        <div>
+            <strong>102 операторы</strong>
+            <div class="small-muted">
+                Кезекшілік режимі
+            </div>
+        </div>
+
+        <button class="logout-btn" onclick="logout()">
+            Шығу
+        </button>
+    </div>
+
+</header>
+
+
+<div class="content">
+
+<!-- DASHBOARD -->
+
+<section id="dashboard" class="operator-section">
+
+    <div class="page-title">
+        <h1>Жедел жағдайлар орталығы</h1>
+        <p>Өтініштер мен патрульдердің ағымдағы жағдайы</p>
+    </div>
+
+    <div class="operator-alert">
+        <div>
+            <span>● LIVE MONITORING</span>
+            <h2>102 жедел басқару жүйесі</h2>
+            <p>
+                Азаматтардан келіп түскен өтініштерді
+                қабылдау және патрульдерді басқару.
+            </p>
+        </div>
+
+        <div class="operator-clock">
+            <strong id="operatorTime">00:00</strong>
+            <span id="operatorDate">--</span>
+        </div>
+    </div>
+
+
+    <div class="stats-grid">
+
+        <div class="stat-card emergency-stat">
+            <div class="icon">🚨</div>
+            <strong id="operatorNewCount">0</strong>
+            <span>Жаңа шақырту</span>
+        </div>
+
+        <div class="stat-card">
+            <div class="icon">📡</div>
+            <strong id="operatorActiveCount">0</strong>
+            <span>Белсенді оқиға</span>
+        </div>
+
+        <div class="stat-card">
+            <div class="icon">🚔</div>
+            <strong id="operatorPatrolCount">4</strong>
+            <span>Қолжетімді патруль</span>
+        </div>
+
+        <div class="stat-card">
+            <div class="icon">✅</div>
+            <strong id="operatorDoneCount">0</strong>
+            <span>Аяқталған</span>
+        </div>
+
+    </div>
+
+
+    <div class="operator-grid">
+
+        <div class="card">
+            <div class="card-header-row">
+                <h3>🚨 Соңғы шақыртулар</h3>
+
+                <button class="text-btn"
+                        onclick="showOperatorSection('calls')">
+                    Барлығын көру →
+                </button>
+            </div>
+
+            <div id="recentOperatorRequests"></div>
+        </div>
+
+
+        <div class="card">
+            <h3>🚔 Патрульдердің жағдайы</h3>
+
+            <div class="mini-patrol">
+                <div>
+                    <strong>Патруль №12</strong>
+                    <p>Алмалы ауданы</p>
+                </div>
+                <span class="available-dot">Қолжетімді</span>
+            </div>
+
+            <div class="mini-patrol">
+                <div>
+                    <strong>Патруль №21</strong>
+                    <p>Бостандық ауданы</p>
+                </div>
+                <span class="available-dot">Қолжетімді</span>
+            </div>
+
+            <div class="mini-patrol">
+                <div>
+                    <strong>Патруль №34</strong>
+                    <p>Медеу ауданы</p>
+                </div>
+                <span class="busy-dot">Тапсырмада</span>
+            </div>
+
+            <div class="mini-patrol">
+                <div>
+                    <strong>Патруль №47</strong>
+                    <p>Әуезов ауданы</p>
+                </div>
+                <span class="available-dot">Қолжетімді</span>
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- ЖАҢА ШАҚЫРТУЛАР -->
+
+<section id="calls"
+         class="operator-section"
+         style="display:none;">
+
+    <div class="page-title">
+        <h1>🚨 Жаңа шақыртулар</h1>
+        <p>
+            Азаматтардан келіп түскен жаңа өтініштер
+        </p>
+    </div>
+
+    <div id="newCallsContainer"></div>
+
+</section>
+
+
+<!-- БАРЛЫҚ ОҚИҒАЛАР -->
+
+<section id="allIncidents"
+         class="operator-section"
+         style="display:none;">
+
+    <div class="page-title">
+        <h1>📋 Барлық оқиғалар</h1>
+        <p>Тіркелген оқиғалардың толық журналы</p>
+    </div>
+
+    <div class="card">
+
+        <div class="filter-row">
+            <input id="operatorSearch"
+                   type="text"
+                   placeholder="🔎 Оқиғаны іздеу..."
+                   oninput="renderAllIncidents()">
+
+            <select id="operatorStatusFilter"
+                    onchange="renderAllIncidents()">
+                <option value="all">Барлық мәртебе</option>
+                <option value="Жаңа">Жаңа</option>
+                <option value="Қабылданды">Қабылданды</option>
+                <option value="Патруль тағайындалды">
+                    Патруль тағайындалды
+                </option>
+                <option value="Патруль жолда">
+                    Патруль жолда
+                </option>
+                <option value="Оқиға орнында">
+                    Оқиға орнында
+                </option>
+                <option value="Аяқталды">Аяқталды</option>
+            </select>
+        </div>
+
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Оқиға</th>
+                    <th>Мекенжай</th>
+                    <th>Уақыт</th>
+                    <th>Патруль</th>
+                    <th>Мәртебе</th>
+                </tr>
+                </thead>
+
+                <tbody id="operatorIncidentTable"></tbody>
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- ПАТРУЛЬДЕР -->
+
+<section id="patrols"
+         class="operator-section"
+         style="display:none;">
+
+    <div class="page-title">
+        <h1>🚔 Патрульдік экипаждар</h1>
+        <p>
+            Қолжетімді және тапсырмадағы патрульдер
+        </p>
+    </div>
+
+    <div class="patrol-grid">
+
+        <div class="patrol-card">
+            <div class="patrol-icon">🚔</div>
+            <h3>Патруль №12</h3>
+            <p>Алмалы ауданы</p>
+            <span class="available-dot">● Қолжетімді</span>
+        </div>
+
+        <div class="patrol-card">
+            <div class="patrol-icon">🚔</div>
+            <h3>Патруль №21</h3>
+            <p>Бостандық ауданы</p>
+            <span class="available-dot">● Қолжетімді</span>
+        </div>
+
+        <div class="patrol-card">
+            <div class="patrol-icon">🚔</div>
+            <h3>Патруль №34</h3>
+            <p>Медеу ауданы</p>
+            <span class="busy-dot">● Тапсырмада</span>
+        </div>
+
+        <div class="patrol-card">
+            <div class="patrol-icon">🚔</div>
+            <h3>Патруль №47</h3>
+            <p>Әуезов ауданы</p>
+            <span class="available-dot">● Қолжетімді</span>
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- ЧАТ -->
+
+<section id="operatorChat"
+         class="operator-section"
+         style="display:none;">
+
+    <div class="page-title">
+        <h1>💬 Азаматпен кері байланыс</h1>
+        <p>
+            Өтініш бойынша қосымша ақпарат сұрау
+        </p>
+    </div>
+
+    <div class="chat-layout">
+
+        <div class="chat-header">
+            <div class="operator-avatar">👤</div>
+
+            <div>
+                <strong>Азамат</strong>
+                <p>● Байланыста</p>
+            </div>
+        </div>
+
+        <div id="operatorChatMessages"
+             class="chat-messages">
+        </div>
+
+        <div class="chat-input">
+
+            <input
+                id="operatorChatInput"
+                type="text"
+                placeholder="Азаматқа хабарлама жазыңыз...">
+
+            <button onclick="sendOperatorMessage()">
+                Жіберу ➤
+            </button>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- ANALYTICS -->
+
+<section id="analytics"
+         class="operator-section"
+         style="display:none;">
+
+    <div class="page-title">
+        <h1>📈 Аналитика</h1>
+        <p>Оқиғалар бойынша жедел статистика</p>
+    </div>
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <div class="icon">📨</div>
+            <strong id="analyticsTotal">0</strong>
+            <span>Барлық өтініш</span>
+        </div>
+
+        <div class="stat-card">
+            <div class="icon">🚨</div>
+            <strong id="analyticsEmergency">0</strong>
+            <span>Шұғыл</span>
+        </div>
+
+        <div class="stat-card">
+            <div class="icon">🚔</div>
+            <strong id="analyticsPatrol">0</strong>
+            <span>Патруль жіберілді</span>
+        </div>
+
+        <div class="stat-card">
+            <div class="icon">✅</div>
+            <strong id="analyticsDone">0</strong>
+            <span>Аяқталды</span>
+        </div>
+
+    </div>
+
+    <div class="card">
+        <h3>Оқиға түрлері</h3>
+        <div id="categoryAnalytics"></div>
+    </div>
+
+</section>
+
+</div>
+</main>
+
+
+<div id="notification"
+     class="notification">
+</div>
+
+<script src="js/app.js"></script>
+<script src="js/operator.js"></script>
+
+</body>
+</html>

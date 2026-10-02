@@ -59,6 +59,19 @@ function submitRequest(event) {
 
         priority:
             document.getElementById("priority").value,
+            const request = {
+    id: "Q-" + Date.now().toString().slice(-6),
+
+    category:
+        document.getElementById("category").value,
+
+    priority:
+        document.getElementById("priority").value,
+
+    // Картадағы орналасуы
+    lat: 43.2389,
+    lng: 76.8897,
+
 
         address:
             document.getElementById("address").value,
