@@ -1,869 +1,511 @@
+
 /* ==========================================
-   QAMQOR 2.0 — POLICE PORTAL
+   QAMQOR 2.0 — POLICE.JS
    ПАТРУЛЬ ҚЫЗМЕТКЕРІ
+   FastAPI + Leaflet + WebSocket
 ========================================== */
 
-// Карта
-let policeMap = null;
-let policeTaskMapInstance = null;
-let policeMapMarkers = [];
-let policeTaskMarker = null;
-let policeMyLocationMarker = null;
+"use strict";
 
-// Геолокация
-let policeLocationWatchId = null;
-let policeCurrentLocation = null;
-
-// Тапсырмалар
+let policeUser = null;
+let policeTasks = [];
 let policeSelectedTask = null;
+let policeSelectedIncidentId = null;
+
 let policeTasksPage = 1;
+let policeTasksLimit = 20;
 
-// Чат
+let policeMap = null;
+let policeTaskMap = null;
+let policeMapMarkers = [];
+
 let policeSocket = null;
-
-// Қоңыраулар
-let policePeerConnection = null;
-let policeLocalStream = null;
-let policeIncomingOffer = null;
-let policeCallId = null;
-let policeCallPeerId = null;
-let policePendingIceCandidates = [];
-
-// WebRTC
-const POLICE_ICE_SERVERS = {
-    iceServers: [
-        {
-            urls: "stun:stun.l.google.com:19302"
-        }
-    ]
-};
+let policeReconnectTimer = null;
 
 
-/* ==========================================
-   БЕТТІ ІСКЕ ҚОСУ
-========================================== */
+// ==========================================
+// КӨМЕКШІ ФУНКЦИЯЛАР
+// ==========================================
 
-document.addEventListener("DOMContentLoaded", async () => {
-
-    const user = await checkAuth(["police"]);
-
-    if (!user) return;
-
-    policeSetText(
-        "policeName",
-        user.full_name || "Қызметкер"
-    );
-
-    policeSetText(
-        "policeProfileName",
-        user.full_name || "Қызметкер"
-    );
-
-    policeSetText(
-        "policeProfileFullName",
-        user.full_name || "—"
-    );
-
-    policeSetText(
-        "policeProfileId",
-        user.id || "—"
-    );
-
-    policeSetText(
-        "policeProfileEmail",
-        user.email || "—"
-    );
-
-    policeSetText(
-        "policeProfilePatrol",
-        user.patrol_name || "—"
-    );
-
-    policeSetText(
-        "policeProfileStatus",
-        user.status || "Белсенді"
-    );
-
-    const messageInput =
-        document.getElementById("policeMessageInput");
-
-    if (messageInput) {
-
-        messageInput.addEventListener("keydown", event => {
-
-            if (event.key === "Enter") {
-                policeSendMessage();
-            }
-        });
-    }
-
-    await Promise.allSettled([
-        policeLoadDashboard(),
-        policeLoadTasks(),
-        policeLoadProfile()
-    ]);
-
-    policeConnectSocket();
-});
-
-
-/* ==========================================
-   КӨМЕКШІ ФУНКЦИЯЛАР
-========================================== */
+function policeEl(id) {
+    return document.getElementById(id);
+}
 
 function policeSetText(id, value) {
-
-    const element = document.getElementById(id);
+    const element = policeEl(id);
 
     if (element) {
-        element.textContent = value ?? "";
+        element.textContent = value ?? "—";
     }
 }
 
-function policeCreateElement(
-    tag,
-    text = "",
-    className = ""
-) {
-
-    const element = document.createElement(tag);
-
-    element.textContent = String(text ?? "");
-
-    if (className) {
-        element.className = className;
+function policeItems(result) {
+    if (Array.isArray(result)) {
+        return result;
     }
 
-    return element;
+    return Array.isArray(result?.items)
+        ? result.items
+        : [];
 }
 
-function policeFormatDate(value) {
-
+function policeDate(value) {
     if (!value) return "—";
 
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) {
-        return "—";
+    return Number.isNaN(date.getTime())
+        ? String(value)
+        : date.toLocaleString("kk-KZ");
+}
+
+function policeStatusLabel(status) {
+    return {
+        new: "Жаңа",
+        accepted: "Қабылданды",
+        active: "Орындалуда",
+        success: "Аяқталды",
+        cancelled: "Бас тартылды"
+    }[status] || status;
+}
+
+function policePriorityLabel(priority) {
+    return {
+        normal: "Қалыпты",
+        high: "Жоғары",
+        critical: "Өте жоғары"
+    }[priority] || priority;
+}
+
+function policeNotify(message, isError = false) {
+    const element = policeEl("policeNotification");
+
+    if (element) {
+        element.textContent = message;
+        element.style.display = "block";
+        element.style.color = isError
+            ? "#ff929b"
+            : "#69e0ab";
+    } else {
+        alert(message);
     }
-
-    return date.toLocaleString("kk-KZ");
 }
 
-function policeStatusText(status) {
-
-    const statuses = {
-        new: "🆕 Жаңа",
-        active: "🚔 Орындалуда",
-        success: "✅ Аяқталған"
-    };
-
-    return statuses[status] || status || "—";
+function policeCreateText(tag, text) {
+    const element = document.createElement(tag);
+    element.textContent = text ?? "—";
+    return element;
 }
 
-function policePriorityText(priority) {
+function policeCreateButton(label, callback) {
+    const button = document.createElement("button");
 
-    const priorities = {
-        normal: "🟢 Қалыпты",
-        high: "🟠 Жоғары",
-        critical: "🔴 Өте шұғыл"
-    };
+    button.type = "button";
+    button.className = "btn btn-primary";
+    button.textContent = label;
 
-    return priorities[priority] || priority || "—";
-}
+    button.addEventListener("click", callback);
 
-function policeShowError(error) {
-
-    console.error("QAMQOR Police:", error);
-
-    alert(
-        error?.message ||
-        "Әрекетті орындау мүмкін болмады"
-    );
-}
-
-function policeSocketSend(data) {
-
-    if (
-        !policeSocket ||
-        policeSocket.readyState !== WebSocket.OPEN
-    ) {
-        return false;
-    }
-
-    policeSocket.send(JSON.stringify(data));
-
-    return true;
-}
-
-function policeGetItems(data) {
-
-    if (Array.isArray(data)) {
-        return data;
-    }
-
-    return data?.items || [];
+    return button;
 }
 
 
-/* ==========================================
-   БӨЛІМДЕР АРАСЫНДА АУЫСУ
-========================================== */
+// ==========================================
+// БӨЛІМДЕРДІ АУЫСТЫРУ
+// ==========================================
 
 function showPoliceSection(sectionId, button = null) {
-
     document.querySelectorAll(".police-section")
         .forEach(section => {
-
             section.classList.remove("active");
+            section.style.display = "none";
         });
 
-    const target = document.getElementById(sectionId);
+    const selected = policeEl(sectionId);
 
-    if (!target) return;
+    if (!selected) return;
 
-    target.classList.add("active");
+    selected.classList.add("active");
+    selected.style.display = "block";
 
     document.querySelectorAll(".sidebar-menu button")
-        .forEach(item => {
-
-            item.classList.remove("active");
-        });
+        .forEach(item => item.classList.remove("active"));
 
     if (button) {
-
         button.classList.add("active");
-
-    } else {
-
-        const matchingButton = [
-            ...document.querySelectorAll(
-                ".sidebar-menu button"
-            )
-        ].find(item => {
-
-            const click =
-                item.getAttribute("onclick") || "";
-
-            return click.includes(`'${sectionId}'`);
-        });
-
-        matchingButton?.classList.add("active");
     }
 
-    switch (sectionId) {
+    if (sectionId === "policeDashboard") {
+        policeLoadDashboard();
+    }
 
-        case "dashboard":
-            policeLoadDashboard();
-            break;
+    if (sectionId === "policeTasks") {
+        policeLoadTasks();
+    }
 
-        case "tasks":
-            policeLoadTasks();
-            break;
+    if (sectionId === "policeMapSection") {
+        policeInitializeMap();
 
-        case "activeTask":
+        setTimeout(() => {
+            policeMap?.invalidateSize();
+        }, 150);
+    }
 
-            setTimeout(() => {
+    if (sectionId === "policeChat") {
+        policeLoadMessages();
+    }
 
-                policeInitializeTaskMap();
-
-                policeTaskMapInstance?.invalidateSize();
-
-                if (policeSelectedTask) {
-                    policeShowTaskLocation();
-                }
-
-            }, 150);
-
-            break;
-
-        case "policeMapSection":
-
-            setTimeout(() => {
-
-                policeInitializeMap();
-
-                policeMap?.invalidateSize();
-
-                policeRefreshMap();
-
-            }, 150);
-
-            break;
-
-        case "history":
-            policeLoadHistory();
-            break;
-
-        case "profile":
-            policeLoadProfile();
-            break;
+    if (sectionId === "policeProfile") {
+        policeLoadProfile();
     }
 }
 
 
-/* ==========================================
-   DASHBOARD
-========================================== */
+// ==========================================
+// СТАТИСТИКА
+// ==========================================
 
 async function policeLoadDashboard() {
-
     try {
-
         const data = await apiRequest(
             "/police/dashboard"
         );
 
         policeSetText(
             "policeTotalTasks",
-            data.total || 0
+            data.total_tasks ?? 0
         );
 
         policeSetText(
             "policeNewTasks",
-            data.new || 0
+            data.new_tasks ?? 0
         );
 
         policeSetText(
             "policeActiveTasks",
-            data.active || 0
+            data.active_tasks ?? 0
         );
 
         policeSetText(
             "policeCompletedTasks",
-            data.completed || 0
-        );
-
-        policeSetText(
-            "policeNewTaskBadge",
-            data.new || 0
-        );
-
-        policeSetText(
-            "policeNotifications",
-            data.new || 0
-        );
-
-        policeSetText(
-            "policeDutyStatus",
-            data.duty_status || "Белсенді"
-        );
-
-        policeRenderLatestTasks(
-            data.latest_tasks || []
+            data.completed_tasks ?? 0
         );
 
     } catch (error) {
-
-        console.error(
-            "Dashboard қатесі:",
-            error
+        policeNotify(
+            "Статистика жүктелмеді: " +
+            error.message,
+            true
         );
     }
 }
 
-function policeRenderLatestTasks(items) {
 
-    const container =
-        document.getElementById("policeLatestTasks");
+// ==========================================
+// ТАПСЫРМАЛАРДЫ ЖҮКТЕУ
+// ==========================================
+
+async function policeLoadTasks(page = 1) {
+    policeTasksPage = page;
+
+    try {
+        const result = await apiRequest(
+            `/police/tasks?page=${page}&limit=${policeTasksLimit}`
+        );
+
+        policeTasks = policeItems(result);
+
+        policeRenderTasks();
+        policeRenderMapMarkers();
+
+        return policeTasks;
+
+    } catch (error) {
+        policeNotify(
+            "Тапсырмалар жүктелмеді: " +
+            error.message,
+            true
+        );
+
+        return [];
+    }
+}
+
+
+// ==========================================
+// ТАПСЫРМАЛАРДЫ КӨРСЕТУ
+// ==========================================
+
+function policeRenderTasks() {
+    const container = policeEl("policeTasksList");
 
     if (!container) return;
 
     container.replaceChildren();
 
-    if (!items.length) {
-
+    if (!policeTasks.length) {
         container.appendChild(
-            policeCreateElement(
+            policeCreateText(
                 "p",
-                "Қазір тапсырмалар жоқ"
+                "Әзірге тапсырмалар жоқ."
             )
         );
-
         return;
     }
 
-    items.forEach(task => {
+    policeTasks.forEach(task => {
+        const card = document.createElement("div");
 
-        const button = policeCreateElement(
-            "button",
-            `🚨 #${task.id} — ${task.title}`,
-            "chat-user"
-        );
+        card.className = "police-task-card";
 
-        button.onclick = () => {
+        card.style.cssText = `
+            padding: 18px;
+            margin-bottom: 12px;
+            border-radius: 12px;
+            background: #17354e;
+            color: white;
+        `;
 
-            policeOpenTask(task.id);
-        };
-
-        container.appendChild(button);
-    });
-}
-
-
-/* ==========================================
-   ТАПСЫРМАЛАР ТІЗІМІ
-========================================== */
-
-async function policeLoadTasks() {
-
-    const container =
-        document.getElementById("policeTasksList");
-
-    if (!container) return;
-
-    const search =
-        document.getElementById("policeTaskSearch")
-            ?.value || "";
-
-    const status =
-        document.getElementById("policeTaskStatusFilter")
-            ?.value || "";
-
-    const priority =
-        document.getElementById("policeTaskPriorityFilter")
-            ?.value || "";
-
-    const params = new URLSearchParams({
-        page: policeTasksPage,
-        limit: 10,
-        search,
-        status,
-        priority
-    });
-
-    try {
-
-        const data = await apiRequest(
-            "/police/tasks?" + params.toString()
-        );
-
-        const tasks = policeGetItems(data);
-
-        container.replaceChildren();
-
-        if (!tasks.length) {
-
-            container.appendChild(
-                policeCreateElement(
-                    "div",
-                    "Тапсырмалар табылмады",
-                    "police-empty"
-                )
-            );
-
-            return;
-        }
-
-        tasks.forEach(task => {
-
-            const card = document.createElement("div");
-
-            card.className =
-                "police-task-card " +
-                (
-                    task.priority === "critical"
-                        ? "urgent"
-                        : task.priority === "high"
-                            ? "high"
-                            : "normal"
-                );
-
-            const title = policeCreateElement(
+        card.append(
+            policeCreateText(
                 "h3",
-                `🚨 #${task.id} — ${task.title}`
-            );
+                `🚨 №${task.id} — ${task.incident_title}`
+            ),
 
-            const address = policeCreateElement(
+            policeCreateText(
                 "p",
-                "📍 " + (task.address || "Мекенжай жоқ")
-            );
+                `📍 ${task.address}`
+            ),
 
-            const priorityText = policeCreateElement(
+            policeCreateText(
                 "p",
-                "Басымдық: " +
-                policePriorityText(task.priority)
-            );
+                `Басымдық: ${policePriorityLabel(task.priority)}`
+            ),
 
-            const statusText = policeCreateElement(
+            policeCreateText(
                 "p",
-                "Мәртебесі: " +
-                policeStatusText(task.status)
-            );
+                `Мәртебе: ${policeStatusLabel(task.status)}`
+            ),
 
-            const description = policeCreateElement(
+            policeCreateText(
                 "p",
-                task.description || ""
-            );
-
-            const button = policeCreateElement(
-                "button",
-                "Толығырақ",
-                "btn btn-primary"
-            );
-
-            button.style.marginTop = "12px";
-
-            button.onclick = () => {
-                policeOpenTask(task.id);
-            };
-
-            card.append(
-                title,
-                address,
-                priorityText,
-                statusText,
-                description,
-                button
-            );
-
-            container.appendChild(card);
-        });
-
-        policeRenderTaskPagination(
-            data.total || tasks.length
-        );
-
-    } catch (error) {
-
-        container.replaceChildren();
-
-        container.appendChild(
-            policeCreateElement(
-                "div",
-                "Тапсырмаларды жүктеу мүмкін болмады",
-                "police-empty"
+                `Күні: ${policeDate(task.created_at)}`
             )
         );
 
-        console.error(error);
-    }
-}
-
-function policeRenderTaskPagination(total) {
-
-    const container =
-        document.getElementById(
-            "policeTaskPagination"
+        card.appendChild(
+            policeCreateButton(
+                "Толық ақпарат",
+                () => policeOpenTask(task.id)
+            )
         );
 
-    if (!container) return;
-
-    container.replaceChildren();
-
-    const totalPages = Math.ceil(total / 10);
-
-    for (let page = 1; page <= totalPages; page++) {
-
-        const button = policeCreateElement(
-            "button",
-            page,
-            "btn btn-outline"
-        );
-
-        button.style.marginRight = "8px";
-
-        button.onclick = () => {
-
-            policeTasksPage = page;
-
-            policeLoadTasks();
-        };
-
-        container.appendChild(button);
-    }
+        container.appendChild(card);
+    });
 }
 
 
-/* ==========================================
-   ТАПСЫРМАНЫ АШУ
-========================================== */
+// ==========================================
+// ТАПСЫРМАНЫ АШУ
+// ==========================================
 
 async function policeOpenTask(taskId) {
-
     try {
-
         const task = await apiRequest(
             `/police/tasks/${taskId}`
         );
 
         policeSelectedTask = task;
+        policeSelectedIncidentId = task.incident_id;
 
-        policeRenderActiveTask(task);
+        policeRenderTaskDetails(task);
 
-        showPoliceSection("activeTask");
+        if (
+            task.latitude !== null &&
+            task.longitude !== null &&
+            Number.isFinite(Number(task.latitude)) &&
+            Number.isFinite(Number(task.longitude))
+        ) {
+            policeShowTaskLocation(task);
+        }
+
+        await policeLoadMessages();
 
     } catch (error) {
-
-        policeShowError(error);
+        policeNotify(
+            "Тапсырма ашылмады: " +
+            error.message,
+            true
+        );
     }
 }
 
-function policeRenderActiveTask(task) {
 
-    const container =
-        document.getElementById(
-            "policeActiveTaskDetails"
-        );
+// ==========================================
+// ТАПСЫРМА АҚПАРАТЫ
+// ==========================================
+
+function policeRenderTaskDetails(task) {
+    const container = policeEl("policeTaskDetails");
 
     if (!container) return;
 
     container.replaceChildren();
 
-    const fields = [
-        ["Тапсырма ID", task.id],
-        ["Тақырыбы", task.title],
-        ["Оқиға түрі", task.type],
-        ["Мекенжай", task.address],
-        ["Сипаттамасы", task.description],
-        ["Басымдық", policePriorityText(task.priority)],
-        ["Мәртебесі", policeStatusText(task.status)],
-        ["Күні", policeFormatDate(task.created_at)]
-    ];
+    container.append(
+        policeCreateText(
+            "h3",
+            `Тапсырма №${task.id}`
+        ),
 
-    fields.forEach(([label, value]) => {
+        policeCreateText(
+            "p",
+            `Оқиға: ${task.incident_title}`
+        ),
 
-        const paragraph = document.createElement("p");
+        policeCreateText(
+            "p",
+            `Мекенжай: ${task.address}`
+        ),
 
-        paragraph.style.margin = "12px 0";
+        policeCreateText(
+            "p",
+            `Тапсырма: ${task.description}`
+        ),
 
-        const strong = policeCreateElement(
-            "strong",
-            label + ": "
+        policeCreateText(
+            "p",
+            `Басымдық: ${policePriorityLabel(task.priority)}`
+        ),
+
+        policeCreateText(
+            "p",
+            `Мәртебе: ${policeStatusLabel(task.status)}`
+        )
+    );
+
+    if (task.status === "new") {
+        container.appendChild(
+            policeCreateButton(
+                "✅ Тапсырманы қабылдау",
+                () => policeAcceptTask(task.id)
+            )
         );
+    }
 
-        const span = policeCreateElement(
-            "span",
-            value || "—"
+    if (task.status === "accepted") {
+        container.appendChild(
+            policeCreateButton(
+                "🚔 Орындауды бастау",
+                () => policeStartTask(task.id)
+            )
         );
+    }
 
-        paragraph.append(strong, span);
+    if (task.status === "active") {
+        container.appendChild(
+            policeCreateButton(
+                "🏁 Тапсырманы аяқтау",
+                () => policeCompleteTask(task.id)
+            )
+        );
+    }
 
-        container.appendChild(paragraph);
-    });
+    if (task.status === "success") {
+        container.appendChild(
+            policeCreateText(
+                "p",
+                "✅ Тапсырма орындалды"
+            )
+        );
+    }
 }
 
 
-/* ==========================================
-   ТАПСЫРМАНЫ ҚАБЫЛДАУ
-========================================== */
+// ==========================================
+// ТАПСЫРМА МӘРТЕБЕСІН ӨЗГЕРТУ
+// ==========================================
 
-async function policeAcceptTask() {
-
-    if (!policeSelectedTask) {
-
-        alert("Алдымен тапсырманы таңдаңыз!");
-
-        return;
-    }
-
+async function policeChangeTaskStatus(
+    taskId,
+    action,
+    successMessage
+) {
     try {
-
         await apiRequest(
-            `/police/tasks/${policeSelectedTask.id}/accept`,
+            `/police/tasks/${taskId}/${action}`,
             {
                 method: "POST"
             }
         );
 
-        alert("✅ Тапсырма қабылданды!");
+        policeNotify(successMessage);
 
-        await policeRefreshSelectedTask();
+        await Promise.all([
+            policeLoadDashboard(),
+            policeLoadTasks(policeTasksPage)
+        ]);
+
+        await policeOpenTask(taskId);
 
     } catch (error) {
-
-        policeShowError(error);
-    }
-}
-
-
-/* ==========================================
-   ОРЫНДАУДЫ БАСТАУ
-========================================== */
-
-async function policeStartTask() {
-
-    if (!policeSelectedTask) {
-
-        alert("Алдымен тапсырманы таңдаңыз!");
-
-        return;
-    }
-
-    try {
-
-        await apiRequest(
-            `/police/tasks/${policeSelectedTask.id}/start`,
-            {
-                method: "POST"
-            }
+        policeNotify(
+            error.message,
+            true
         );
-
-        alert("🚔 Тапсырманы орындау басталды!");
-
-        await policeRefreshSelectedTask();
-
-    } catch (error) {
-
-        policeShowError(error);
     }
 }
 
+async function policeAcceptTask(taskId) {
+    return policeChangeTaskStatus(
+        taskId,
+        "accept",
+        "Тапсырма қабылданды"
+    );
+}
 
-/* ==========================================
-   ТАПСЫРМАНЫ АЯҚТАУ
-========================================== */
+async function policeStartTask(taskId) {
+    return policeChangeTaskStatus(
+        taskId,
+        "start",
+        "Тапсырманы орындау басталды"
+    );
+}
 
-async function policeCompleteTask() {
-
-    if (!policeSelectedTask) {
-
-        alert("Алдымен тапсырманы таңдаңыз!");
-
-        return;
-    }
-
+async function policeCompleteTask(taskId) {
     const confirmed = confirm(
-        "Тапсырманы аяқтағыңыз келе ме?"
+        "Тапсырманың толық орындалғанын растайсыз ба?"
     );
 
     if (!confirmed) return;
 
-    try {
-
-        await apiRequest(
-            `/police/tasks/${policeSelectedTask.id}/complete`,
-            {
-                method: "POST"
-            }
-        );
-
-        alert("✅ Тапсырма аяқталды!");
-
-        await policeRefreshSelectedTask();
-
-    } catch (error) {
-
-        policeShowError(error);
-    }
-}
-
-async function policeRefreshSelectedTask() {
-
-    if (!policeSelectedTask) return;
-
-    const taskId = policeSelectedTask.id;
-
-    await Promise.allSettled([
-        policeLoadDashboard(),
-        policeLoadTasks()
-    ]);
-
-    const updated = await apiRequest(
-        `/police/tasks/${taskId}`
+    return policeChangeTaskStatus(
+        taskId,
+        "complete",
+        "Тапсырма аяқталды"
     );
-
-    policeSelectedTask = updated;
-
-    policeRenderActiveTask(updated);
 }
 
 
-/* ==========================================
-   ТАПСЫРМА БОЙЫНША ЕСЕП
-========================================== */
-
-async function policeSubmitTaskReport() {
-
-    if (!policeSelectedTask) {
-
-        alert("Алдымен тапсырманы таңдаңыз!");
-
-        return;
-    }
-
-    const description =
-        document.getElementById("policeTaskReport")
-            ?.value.trim() || "";
-
-    const files =
-        document.getElementById("policeReportFiles")
-            ?.files;
-
-    if (!description) {
-
-        alert("Орындалған жұмысты сипаттаңыз!");
-
-        return;
-    }
-
-    const formData = new FormData();
-
-    formData.append("description", description);
-
-    if (files) {
-
-        for (const file of files) {
-            formData.append("files", file);
-        }
-    }
-
-    try {
-
-        const response = await fetch(
-            API_URL +
-            `/police/tasks/${policeSelectedTask.id}/report`,
-            {
-                method: "POST",
-                credentials: "include",
-                body: formData
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-
-            throw new Error(
-                data.detail || "Есеп жіберілмеді"
-            );
-        }
-
-        alert("📤 Есеп сәтті жіберілді!");
-
-        document.getElementById(
-            "policeTaskReport"
-        ).value = "";
-
-        document.getElementById(
-            "policeReportFiles"
-        ).value = "";
-
-    } catch (error) {
-
-        policeShowError(error);
-    }
-}
-
-
-/* ==========================================
-   КАРТАНЫ ҚОСУ
-========================================== */
+// ==========================================
+// LEAFLET КАРТАСЫ
+// ==========================================
 
 function policeInitializeMap() {
-
-    if (policeMap) return;
-
     if (typeof L === "undefined") {
-
-        console.error("Leaflet жүктелмеген");
-
         return;
     }
 
-    policeMap = L.map(
-        "policeLeafletMap"
-    ).setView(
+    const element = policeEl("policeMap");
+
+    if (!element) return;
+
+    if (policeMap) {
+        policeMap.invalidateSize();
+        return;
+    }
+
+    policeMap = L.map(element).setView(
         [48.0196, 66.9237],
         5
     );
@@ -871,408 +513,204 @@ function policeInitializeMap() {
     L.tileLayer(
         "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
         {
-            maxZoom: 19,
-            attribution:
-                "&copy; OpenStreetMap contributors"
+            attribution: "© OpenStreetMap contributors",
+            maxZoom: 19
         }
     ).addTo(policeMap);
+
+    policeRenderMapMarkers();
 }
 
-function policeInitializeTaskMap() {
+function policeRenderMapMarkers() {
+    if (!policeMap) return;
 
-    if (policeTaskMapInstance) return;
+    policeMapMarkers.forEach(marker => {
+        policeMap.removeLayer(marker);
+    });
 
+    policeMapMarkers = [];
+
+    const bounds = [];
+
+    policeTasks.forEach(task => {
+        const lat = Number(task.latitude);
+        const lng = Number(task.longitude);
+
+        if (
+            task.latitude === null ||
+            task.longitude === null ||
+            !Number.isFinite(lat) ||
+            !Number.isFinite(lng)
+        ) {
+            return;
+        }
+
+        const marker = L.marker(
+            [lat, lng]
+        ).addTo(policeMap);
+
+        const popup = document.createElement("div");
+
+        popup.append(
+            policeCreateText(
+                "strong",
+                task.incident_title
+            ),
+
+            policeCreateText(
+                "p",
+                task.address
+            )
+        );
+
+        popup.appendChild(
+            policeCreateButton(
+                "Тапсырманы ашу",
+                () => policeOpenTask(task.id)
+            )
+        );
+
+        marker.bindPopup(popup);
+
+        policeMapMarkers.push(marker);
+        bounds.push([lat, lng]);
+    });
+
+    if (bounds.length) {
+        policeMap.fitBounds(bounds, {
+            padding: [30, 30],
+            maxZoom: 14
+        });
+    }
+}
+
+
+// ==========================================
+// НАҚТЫ ТАПСЫРМАНЫҢ КАРТАСЫ
+// ==========================================
+
+function policeShowTaskLocation(task) {
     if (typeof L === "undefined") return;
 
-    policeTaskMapInstance = L.map(
-        "policeTaskMap"
-    ).setView(
-        [43.2389, 76.8897],
-        12
-    );
+    const element = policeEl("policeTaskMap");
 
-    L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-            maxZoom: 19,
-            attribution:
-                "&copy; OpenStreetMap contributors"
-        }
-    ).addTo(policeTaskMapInstance);
-}
+    if (!element) return;
 
-
-/* ==========================================
-   КАРТАДАҒЫ ТАПСЫРМАЛАР
-========================================== */
-
-async function policeRefreshMap() {
-
-    try {
-
-        policeInitializeMap();
-
-        if (!policeMap) return;
-
-        policeMapMarkers.forEach(marker => {
-            policeMap.removeLayer(marker);
-        });
-
-        policeMapMarkers = [];
-
-        const data = await apiRequest(
-            "/police/map/tasks"
-        );
-
-        const tasks = policeGetItems(data);
-
-        tasks.forEach(task => {
-
-            const latitude = Number(task.latitude);
-            const longitude = Number(task.longitude);
-
-            if (
-                !Number.isFinite(latitude) ||
-                !Number.isFinite(longitude)
-            ) {
-                return;
-            }
-
-            const marker = L.marker([
-                latitude,
-                longitude
-            ]).addTo(policeMap);
-
-            const popup = document.createElement("div");
-
-            popup.append(
-                policeCreateElement(
-                    "strong",
-                    task.title || "Тапсырма"
-                ),
-                policeCreateElement(
-                    "p",
-                    task.address || ""
-                )
-            );
-
-            marker.bindPopup(popup);
-
-            policeMapMarkers.push(marker);
-        });
-
-    } catch (error) {
-
-        console.error("Карта қатесі:", error);
-    }
-}
-
-function policeShowAllTasksOnMap() {
-
-    policeRefreshMap();
-}
-
-
-/* ==========================================
-   ТАҢДАЛҒАН ОҚИҒАНЫ КАРТАДА КӨРСЕТУ
-========================================== */
-
-function policeShowTaskLocation() {
-
-    if (!policeSelectedTask) {
-
-        alert("Тапсырма таңдалмаған!");
-
-        return;
-    }
-
-    policeInitializeTaskMap();
-
-    const latitude =
-        Number(policeSelectedTask.latitude);
-
-    const longitude =
-        Number(policeSelectedTask.longitude);
+    const lat = Number(task.latitude);
+    const lng = Number(task.longitude);
 
     if (
-        !Number.isFinite(latitude) ||
-        !Number.isFinite(longitude)
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng)
     ) {
-
-        alert(
-            "Бұл тапсырманың карта координаттары жоқ."
-        );
-
         return;
     }
 
-    policeTaskMapInstance.setView(
-        [latitude, longitude],
-        15
-    );
-
-    if (policeTaskMarker) {
-
-        policeTaskMapInstance.removeLayer(
-            policeTaskMarker
-        );
-    }
-
-    policeTaskMarker = L.marker([
-        latitude,
-        longitude
-    ]).addTo(policeTaskMapInstance);
-
-    policeTaskMarker.bindPopup(
-        "🚨 " +
-        (policeSelectedTask.title || "Оқиға")
-    ).openPopup();
-}
-
-
-/* ==========================================
-   МАРШРУТ АШУ
-========================================== */
-
-function policeOpenNavigation() {
-
-    if (!policeSelectedTask) {
-
-        alert("Алдымен тапсырманы таңдаңыз!");
-
-        return;
-    }
-
-    const latitude =
-        Number(policeSelectedTask.latitude);
-
-    const longitude =
-        Number(policeSelectedTask.longitude);
-
-    if (
-        !Number.isFinite(latitude) ||
-        !Number.isFinite(longitude)
-    ) {
-
-        alert("Оқиға координаттары жоқ!");
-
-        return;
-    }
-
-    const url = new URL(
-        "https://www.google.com/maps/dir/"
-    );
-
-    url.searchParams.set(
-        "api",
-        "1"
-    );
-
-    url.searchParams.set(
-        "destination",
-        `${latitude},${longitude}`
-    );
-
-    window.open(
-        url.toString(),
-        "_blank",
-        "noopener,noreferrer"
-    );
-}
-
-
-/* ==========================================
-   ГЕОЛОКАЦИЯ
-========================================== */
-
-function policeGetLocation() {
-
-    if (!navigator.geolocation) {
-
-        alert("Геолокация қолжетімсіз!");
-
-        return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-        position => {
-
-            policeUpdateLocation(
-                position,
-                false
-            );
-
-            alert(
-                "📍 Орналасқан жер анықталды!"
-            );
-        },
-
-        error => {
-
-            policeShowError(error);
-        },
-
-        {
-            enableHighAccuracy: true,
-            timeout: 15000,
-            maximumAge: 5000
-        }
-    );
-}
-
-function policeUpdateLocation(
-    position,
-    shouldSend = false
-) {
-
-    const latitude =
-        position.coords.latitude;
-
-    const longitude =
-        position.coords.longitude;
-
-    const accuracy =
-        position.coords.accuracy;
-
-    policeCurrentLocation = {
-        latitude,
-        longitude,
-        accuracy
-    };
-
-    policeSetText(
-        "policeLatitude",
-        latitude.toFixed(6)
-    );
-
-    policeSetText(
-        "policeLongitude",
-        longitude.toFixed(6)
-    );
-
-    policeSetText(
-        "policeLocationAccuracy",
-        Math.round(accuracy) + " м"
-    );
-
-    policeSetText(
-        "policeLocationTime",
-        new Date().toLocaleTimeString("kk-KZ")
-    );
-
-    if (policeMap) {
-
-        policeMap.setView(
-            [latitude, longitude],
+    if (!policeTaskMap) {
+        policeTaskMap = L.map(element).setView(
+            [lat, lng],
             15
         );
 
-        if (policeMyLocationMarker) {
+        L.tileLayer(
+            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                attribution:
+                    "© OpenStreetMap contributors",
+                maxZoom: 19
+            }
+        ).addTo(policeTaskMap);
+    }
 
-            policeMap.removeLayer(
-                policeMyLocationMarker
-            );
+    policeTaskMap.eachLayer(layer => {
+        if (layer instanceof L.Marker) {
+            policeTaskMap.removeLayer(layer);
+        }
+    });
+
+    L.marker([lat, lng])
+        .addTo(policeTaskMap)
+        .bindPopup(task.address || "Оқиға орны");
+
+    policeTaskMap.setView([lat, lng], 15);
+
+    setTimeout(() => {
+        policeTaskMap.invalidateSize();
+    }, 200);
+}
+
+
+// ==========================================
+// ПАТРУЛЬ ПРОФИЛІ
+// ==========================================
+
+async function policeLoadProfile() {
+    try {
+        const data = await apiRequest(
+            "/police/profile"
+        );
+
+        policeSetText(
+            "policeProfileName",
+            data.full_name
+        );
+
+        policeSetText(
+            "policeProfileEmail",
+            data.email
+        );
+
+        policeSetText(
+            "policeProfilePhone",
+            data.phone
+        );
+
+        policeSetText(
+            "policeProfileRole",
+            "Патруль қызметкері"
+        );
+
+        const patrols = data.patrols || [];
+
+        const container = policeEl("policePatrolInfo");
+
+        if (container) {
+            container.replaceChildren();
+
+            patrols.forEach(patrol => {
+                container.appendChild(
+                    policeCreateText(
+                        "p",
+                        `${patrol.name} — ${patrol.city}, ${patrol.region}`
+                    )
+                );
+            });
         }
 
-        policeMyLocationMarker = L.marker([
-            latitude,
-            longitude
-        ]).addTo(policeMap);
-
-        policeMyLocationMarker.bindPopup(
-            "📍 Менің орналасқан жерім"
+    } catch (error) {
+        policeNotify(
+            "Профиль жүктелмеді: " +
+            error.message,
+            true
         );
-    }
-
-    if (shouldSend) {
-
-        policeSocketSend({
-            type: "patrol_location",
-            latitude,
-            longitude,
-            accuracy
-        });
     }
 }
 
 
-/* ==========================================
-   ГЕОЛОКАЦИЯМЕН БӨЛІСУ
-========================================== */
-
-function policeStartLocationSharing() {
-
-    if (!navigator.geolocation) {
-
-        alert("Геолокация қолжетімсіз!");
-
-        return;
-    }
-
-    if (policeLocationWatchId !== null) {
-
-        alert("Геолокациямен бөлісу қосулы!");
-
-        return;
-    }
-
-    policeLocationWatchId =
-        navigator.geolocation.watchPosition(
-
-            position => {
-
-                policeUpdateLocation(
-                    position,
-                    true
-                );
-
-                policeSetText(
-                    "policeSharingStatus",
-                    "🟢 Геолокациямен бөлісу қосулы"
-                );
-            },
-
-            error => {
-
-                console.error(error);
-
-                policeSetText(
-                    "policeSharingStatus",
-                    "🔴 Геолокация қатесі"
-                );
-            },
-
-            {
-                enableHighAccuracy: true,
-                maximumAge: 5000,
-                timeout: 15000
-            }
-        );
-}
-
-function policeStopLocationSharing() {
-
-    if (policeLocationWatchId !== null) {
-
-        navigator.geolocation.clearWatch(
-            policeLocationWatchId
-        );
-
-        policeLocationWatchId = null;
-    }
-
-    policeSetText(
-        "policeSharingStatus",
-        "🔴 Геолокациямен бөлісу өшірулі"
-    );
-}
-
-
-/* ==========================================
-   ОПЕРАТОРМЕН ЧАТ
-========================================== */
+// ==========================================
+// WEBSOCKET
+// ==========================================
 
 function policeConnectSocket() {
+    if (
+        policeSocket &&
+        (
+            policeSocket.readyState === WebSocket.OPEN ||
+            policeSocket.readyState === WebSocket.CONNECTING
+        )
+    ) {
+        return;
+    }
 
     const protocol =
         location.protocol === "https:"
@@ -1284,693 +722,281 @@ function policeConnectSocket() {
     );
 
     policeSocket.onopen = () => {
-
-        policeSetText(
-            "policeConnectionStatus",
-            "🟢 Онлайн"
-        );
-
         policeSetText(
             "policeChatStatus",
             "🟢 Байланыс орнатылды"
         );
     };
 
-    policeSocket.onmessage = async event => {
+    policeSocket.onmessage = event => {
+        let data;
 
         try {
+            data = JSON.parse(event.data);
+        } catch {
+            return;
+        }
 
-            const message = JSON.parse(event.data);
-
-            if (message.type === "chat") {
-
-                policeAddChatMessage(
-                    message.text,
-                    message.sender === "police"
-                );
-            }
-
+        if (data.type === "chat") {
             if (
-                message.type === "new_task" ||
-                message.type === "task_updated"
+                Number(data.incident_id) ===
+                Number(policeSelectedIncidentId)
             ) {
-
-                await Promise.allSettled([
-                    policeLoadDashboard(),
-                    policeLoadTasks()
-                ]);
-            }
-
-            if (message.type === "call_signal") {
-
-                await policeHandleCallSignal(
-                    message
+                policeAddMessage(
+                    data.message || data
                 );
             }
+        }
 
-        } catch (error) {
+        if (data.type === "call_signal") {
+            if (
+                typeof window.policeHandleCallSignal ===
+                "function"
+            ) {
+                window.policeHandleCallSignal(data);
+            }
+        }
 
-            console.error(
-                "WebSocket хабарламасы:",
-                error
+        if (data.type === "error") {
+            console.warn(
+                "Police WebSocket:",
+                data.message
             );
         }
     };
 
     policeSocket.onclose = () => {
-
-        policeSetText(
-            "policeConnectionStatus",
-            "🔴 Офлайн"
-        );
-
         policeSetText(
             "policeChatStatus",
             "🔴 Байланыс үзілді"
         );
+
+        clearTimeout(policeReconnectTimer);
+
+        policeReconnectTimer = setTimeout(
+            policeConnectSocket,
+            3000
+        );
     };
 
     policeSocket.onerror = error => {
-
-        console.error(
-            "WebSocket қатесі:",
-            error
-        );
+        console.error("WebSocket қатесі:", error);
     };
 }
 
-function policeSendMessage() {
 
-    const input =
-        document.getElementById(
-            "policeMessageInput"
-        );
+// ==========================================
+// ЧАТ ХАБАРЛАМАЛАРЫН КӨРСЕТУ
+// ==========================================
 
-    if (!input) return;
-
-    const text = input.value.trim();
-
-    if (!text) return;
-
-    const sent = policeSocketSend({
-        type: "chat",
-        text
-    });
-
-    if (!sent) {
-
-        alert("Оператормен байланыс жоқ!");
-
-        return;
-    }
-
-    policeAddChatMessage(
-        text,
-        true
-    );
-
-    input.value = "";
-}
-
-function policeAddChatMessage(
-    text,
-    isMine = false
-) {
-
-    const container =
-        document.getElementById(
-            "policeChatMessages"
-        );
+function policeAddMessage(message) {
+    const container = policeEl("policeChatMessages");
 
     if (!container) return;
 
-    const message = policeCreateElement(
-        "div",
-        text,
-        "message " +
-        (isMine ? "sent" : "received")
+    const isMine =
+        Number(message.sender_id) ===
+        Number(policeUser?.id);
+
+    const item = document.createElement("div");
+
+    item.className = isMine
+        ? "message sent"
+        : "message received";
+
+    item.style.cssText = `
+        padding: 12px;
+        margin: 9px 0;
+        border-radius: 10px;
+        max-width: 80%;
+        overflow-wrap: anywhere;
+        background: ${isMine ? "#087bd7" : "#34546d"};
+        color: white;
+        ${isMine ? "margin-left:auto;" : ""}
+    `;
+
+    const sender = policeCreateText(
+        "strong",
+        isMine
+            ? "Мен"
+            : (message.sender_name || "Оператор")
     );
 
-    container.appendChild(message);
-
-    container.scrollTop =
-        container.scrollHeight;
-}
-
-
-/* ==========================================
-   АУДИО / БЕЙНЕҚОҢЫРАУ
-========================================== */
-
-async function policeStartVoiceCall() {
-
-    await policeStartCall(false);
-}
-
-async function policeStartVideoCall() {
-
-    await policeStartCall(true);
-}
-
-async function policeStartCall(withVideo) {
-
-    try {
-
-        if (
-            !policeSocket ||
-            policeSocket.readyState !== WebSocket.OPEN
-        ) {
-
-            throw new Error(
-                "Қоңырау серверімен байланыс жоқ"
-            );
-        }
-
-        policeLocalStream =
-            await navigator.mediaDevices.getUserMedia({
-                audio: true,
-                video: withVideo
-            });
-
-        const localVideo =
-            document.getElementById(
-                "policeLocalVideo"
-            );
-
-        localVideo.srcObject =
-            policeLocalStream;
-
-        policePeerConnection =
-            new RTCPeerConnection(
-                POLICE_ICE_SERVERS
-            );
-
-        policeLocalStream.getTracks()
-            .forEach(track => {
-
-                policePeerConnection.addTrack(
-                    track,
-                    policeLocalStream
-                );
-            });
-
-        policePeerConnection.ontrack = event => {
-
-            document.getElementById(
-                "policeRemoteVideo"
-            ).srcObject = event.streams[0];
-        };
-
-        policePeerConnection.onicecandidate = event => {
-
-            if (!event.candidate) return;
-
-            policeSocketSend({
-                type: "call_signal",
-                recipient_role: "operator",
-                call_id: policeCallId,
-                signal: "ice",
-                candidate: event.candidate
-            });
-        };
-
-        policeCallId = crypto.randomUUID();
-
-        const offer =
-            await policePeerConnection.createOffer();
-
-        await policePeerConnection.setLocalDescription(
-            offer
-        );
-
-        policeSocketSend({
-            type: "call_signal",
-            recipient_role: "operator",
-            call_id: policeCallId,
-            signal: "offer",
-            sdp: offer
-        });
-
-        policeSetText(
-            "policeCallStatus",
-            "📞 Операторға қоңырау шалынуда..."
-        );
-
-    } catch (error) {
-
-        policeShowError(error);
-
-        policeEndCall();
-    }
-}
-
-
-/* ==========================================
-   КІРІС ҚОҢЫРАУ
-========================================== */
-
-async function policeHandleCallSignal(message) {
-
-    if (message.signal === "offer") {
-
-        policeIncomingOffer = message.sdp;
-
-        policeCallId = message.call_id;
-
-        policeCallPeerId = message.sender_id;
-
-        policeSetText(
-            "policeCallStatus",
-            "📞 Кіріс қоңырау..."
-        );
-
-        showPoliceSection("policeCalls");
-
-        return;
-    }
-
-    if (message.signal === "answer") {
-
-        if (!policePeerConnection) return;
-
-        await policePeerConnection.setRemoteDescription(
-            new RTCSessionDescription(message.sdp)
-        );
-
-        for (const candidate of policePendingIceCandidates) {
-
-            await policePeerConnection.addIceCandidate(
-                new RTCIceCandidate(candidate)
-            );
-        }
-
-        policePendingIceCandidates = [];
-
-        policeSetText(
-            "policeCallStatus",
-            "🟢 Қоңырау қосылды"
-        );
-    }
-
-    if (message.signal === "ice") {
-
-        if (!policePeerConnection) {
-
-            policePendingIceCandidates.push(
-                message.candidate
-            );
-
-            return;
-        }
-
-        if (!policePeerConnection.remoteDescription) {
-
-            policePendingIceCandidates.push(
-                message.candidate
-            );
-
-            return;
-        }
-
-        await policePeerConnection.addIceCandidate(
-            new RTCIceCandidate(
-                message.candidate
-            )
-        );
-    }
-
-    if (message.signal === "end") {
-
-        policeEndCall(false);
-    }
-}
-
-async function policeAcceptIncomingCall() {
-
-    if (!policeIncomingOffer) {
-
-        alert("Кіріс қоңырау жоқ!");
-
-        return;
-    }
-
-    try {
-
-        const withVideo =
-            policeIncomingOffer.sdp
-                ?.includes("m=video");
-
-        policeLocalStream =
-            await navigator.mediaDevices.getUserMedia({
-                audio: true,
-                video: Boolean(withVideo)
-            });
-
-        document.getElementById(
-            "policeLocalVideo"
-        ).srcObject = policeLocalStream;
-
-        policePeerConnection =
-            new RTCPeerConnection(
-                POLICE_ICE_SERVERS
-            );
-
-        policeLocalStream.getTracks()
-            .forEach(track => {
-
-                policePeerConnection.addTrack(
-                    track,
-                    policeLocalStream
-                );
-            });
-
-        policePeerConnection.ontrack = event => {
-
-            document.getElementById(
-                "policeRemoteVideo"
-            ).srcObject = event.streams[0];
-        };
-
-        policePeerConnection.onicecandidate = event => {
-
-            if (!event.candidate) return;
-
-            policeSocketSend({
-                type: "call_signal",
-                recipient_id: policeCallPeerId,
-                call_id: policeCallId,
-                signal: "ice",
-                candidate: event.candidate
-            });
-        };
-
-        await policePeerConnection.setRemoteDescription(
-            new RTCSessionDescription(
-                policeIncomingOffer
-            )
-        );
-
-        for (const candidate of policePendingIceCandidates) {
-
-            await policePeerConnection.addIceCandidate(
-                new RTCIceCandidate(candidate)
-            );
-        }
-
-        policePendingIceCandidates = [];
-
-        const answer =
-            await policePeerConnection.createAnswer();
-
-        await policePeerConnection.setLocalDescription(
-            answer
-        );
-
-        policeSocketSend({
-            type: "call_signal",
-            recipient_id: policeCallPeerId,
-            call_id: policeCallId,
-            signal: "answer",
-            sdp: answer
-        });
-
-        policeIncomingOffer = null;
-
-        policeSetText(
-            "policeCallStatus",
-            "🟢 Қоңырау қосылды"
-        );
-
-    } catch (error) {
-
-        policeShowError(error);
-
-        policeEndCall();
-    }
-}
-
-
-/* ==========================================
-   МИКРОФОН / КАМЕРА
-========================================== */
-
-function policeToggleMicrophone() {
-
-    if (!policeLocalStream) return;
-
-    policeLocalStream.getAudioTracks()
-        .forEach(track => {
-
-            track.enabled = !track.enabled;
-        });
-}
-
-function policeToggleCamera() {
-
-    if (!policeLocalStream) return;
-
-    policeLocalStream.getVideoTracks()
-        .forEach(track => {
-
-            track.enabled = !track.enabled;
-        });
-}
-
-
-/* ==========================================
-   ҚОҢЫРАУДЫ АЯҚТАУ
-========================================== */
-
-function policeEndCall(sendSignal = true) {
-
-    if (sendSignal && policeCallId) {
-
-        policeSocketSend({
-            type: "call_signal",
-            recipient_id: policeCallPeerId,
-            recipient_role: policeCallPeerId
-                ? undefined
-                : "operator",
-            call_id: policeCallId,
-            signal: "end"
-        });
-    }
-
-    if (policePeerConnection) {
-
-        policePeerConnection.close();
-
-        policePeerConnection = null;
-    }
-
-    if (policeLocalStream) {
-
-        policeLocalStream.getTracks()
-            .forEach(track => {
-
-                track.stop();
-            });
-
-        policeLocalStream = null;
-    }
-
-    const localVideo =
-        document.getElementById(
-            "policeLocalVideo"
-        );
-
-    const remoteVideo =
-        document.getElementById(
-            "policeRemoteVideo"
-        );
-
-    if (localVideo) {
-        localVideo.srcObject = null;
-    }
-
-    if (remoteVideo) {
-        remoteVideo.srcObject = null;
-    }
-
-    policeIncomingOffer = null;
-    policeCallId = null;
-    policeCallPeerId = null;
-    policePendingIceCandidates = [];
-
-    policeSetText(
-        "policeCallStatus",
-        "🔴 Қоңырау аяқталды"
+    const text = policeCreateText(
+        "p",
+        message.text || ""
     );
+
+    item.append(sender, text);
+
+    container.appendChild(item);
+
+    container.scrollTop = container.scrollHeight;
 }
 
 
-/* ==========================================
-   ТАПСЫРМАЛАР ТАРИХЫ
-========================================== */
+// ==========================================
+// ЧАТ ТАРИХЫ
+// ==========================================
 
-async function policeLoadHistory() {
-
-    const table =
-        document.getElementById(
-            "policeHistoryTable"
-        );
-
-    if (!table) return;
-
-    const search =
-        document.getElementById(
-            "policeHistorySearch"
-        )?.value || "";
-
-    const status =
-        document.getElementById(
-            "policeHistoryStatus"
-        )?.value || "";
-
-    const params = new URLSearchParams({
-        search,
-        status,
-        limit: 100
-    });
+async function policeLoadMessages() {
+    if (!policeSelectedIncidentId) return;
 
     try {
-
-        const data = await apiRequest(
-            "/police/history?" + params.toString()
+        const result = await apiRequest(
+            `/chat/messages?incident_id=${policeSelectedIncidentId}`
         );
 
-        const items = policeGetItems(data);
+        const container = policeEl("policeChatMessages");
 
-        table.replaceChildren();
-
-        if (!items.length) {
-
-            const row = document.createElement("tr");
-
-            const cell = document.createElement("td");
-
-            cell.colSpan = 6;
-
-            cell.textContent =
-                "Тапсырмалар тарихы бос";
-
-            row.appendChild(cell);
-
-            table.appendChild(row);
-
-            return;
+        if (container) {
+            container.replaceChildren();
         }
 
-        items.forEach(task => {
-
-            const row = document.createElement("tr");
-
-            [
-                task.id,
-                task.title,
-                task.address,
-                policePriorityText(task.priority),
-                policeFormatDate(task.created_at),
-                policeStatusText(task.status)
-            ].forEach(value => {
-
-                const cell =
-                    document.createElement("td");
-
-                cell.textContent =
-                    String(value ?? "");
-
-                row.appendChild(cell);
-            });
-
-            table.appendChild(row);
-        });
-
-    } catch (error) {
-
-        console.error(error);
-    }
-}
-
-
-/* ==========================================
-   ПРОФИЛЬ
-========================================== */
-
-async function policeLoadProfile() {
-
-    try {
-
-        const user = await apiRequest(
-            "/police/profile"
-        );
-
-        policeSetText(
-            "policeProfileName",
-            user.full_name || "Қызметкер"
-        );
-
-        policeSetText(
-            "policeProfileFullName",
-            user.full_name || "—"
-        );
-
-        policeSetText(
-            "policeProfileId",
-            user.id || "—"
-        );
-
-        policeSetText(
-            "policeProfileEmail",
-            user.email || "—"
-        );
-
-        policeSetText(
-            "policeProfilePatrol",
-            user.patrol_name || "—"
-        );
-
-        policeSetText(
-            "policeProfileStatus",
-            user.status || "Белсенді"
+        policeItems(result).forEach(
+            policeAddMessage
         );
 
     } catch (error) {
-
         console.error(
-            "Профиль қатесі:",
+            "Патруль чатының қатесі:",
             error
         );
     }
 }
 
 
-/* ==========================================
-   БЕТТЕН ШЫҚҚАНДА ТАЗАЛАУ
-========================================== */
+// ==========================================
+// ХАБАРЛАМА ЖІБЕРУ
+// ==========================================
 
-window.addEventListener("beforeunload", () => {
+async function policeSendMessage() {
+    const input = policeEl("policeMessageInput");
 
-    if (policeLocationWatchId !== null) {
+    const text = input?.value.trim();
 
-        navigator.geolocation.clearWatch(
-            policeLocationWatchId
+    if (!text) return;
+
+    if (!policeSelectedIncidentId) {
+        policeNotify(
+            "Алдымен тапсырманы таңдаңыз",
+            true
+        );
+        return;
+    }
+
+    try {
+        if (
+            policeSocket?.readyState === WebSocket.OPEN
+        ) {
+            policeSocket.send(
+                JSON.stringify({
+                    type: "chat",
+                    incident_id:
+                        policeSelectedIncidentId,
+                    text
+                })
+            );
+        } else {
+            await apiRequest("/chat/messages", {
+                method: "POST",
+                body: {
+                    incident_id:
+                        policeSelectedIncidentId,
+                    text
+                }
+            });
+
+            await policeLoadMessages();
+        }
+
+        input.value = "";
+
+    } catch (error) {
+        policeNotify(
+            error.message,
+            true
         );
     }
+}
 
-    if (policePeerConnection) {
 
-        policePeerConnection.close();
+// ==========================================
+// БЕТ ЖҮКТЕЛГЕН КЕЗДЕ
+// ==========================================
+
+document.addEventListener(
+    "DOMContentLoaded",
+    async () => {
+        policeUser = await checkAuth(["police"]);
+
+        if (!policeUser) return;
+
+        policeSetText(
+            "policeName",
+            policeUser.full_name
+        );
+
+        const messageInput =
+            policeEl("policeMessageInput");
+
+        if (messageInput) {
+            messageInput.addEventListener(
+                "keydown",
+                event => {
+                    if (event.key === "Enter") {
+                        event.preventDefault();
+                        policeSendMessage();
+                    }
+                }
+            );
+        }
+
+        await Promise.all([
+            policeLoadDashboard(),
+            policeLoadTasks(),
+            policeLoadProfile()
+        ]);
+
+        policeInitializeMap();
+        policeConnectSocket();
     }
+);
 
-    if (policeLocalStream) {
 
-        policeLocalStream.getTracks()
-            .forEach(track => track.stop());
-    }
+// ==========================================
+// ГЛОБАЛ ФУНКЦИЯЛАР
+// ==========================================
 
-    if (policeSocket) {
+window.showPoliceSection =
+    showPoliceSection;
 
-        policeSocket.close();
-    }
-});
+window.policeLoadDashboard =
+    policeLoadDashboard;
+
+window.policeLoadTasks =
+    policeLoadTasks;
+
+window.policeOpenTask =
+    policeOpenTask;
+
+window.policeAcceptTask =
+    policeAcceptTask;
+
+window.policeStartTask =
+    policeStartTask;
+
+window.policeCompleteTask =
+    policeCompleteTask;
+
+window.policeInitializeMap =
+    policeInitializeMap;
+
+window.policeLoadProfile =
+    policeLoadProfile;
+
+window.policeLoadMessages =
+    policeLoadMessages;
+
+window.policeSendMessage =
+    policeSendMessage;

@@ -1,199 +1,196 @@
+
 /* ==========================================
-   QAMQOR 2.0 — CITIZEN PORTAL
+   QAMQOR 2.0 — CITIZEN.JS
+   FastAPI + SQLite + Leaflet + WebSocket
 ========================================== */
+
+"use strict";
+
+let citizenUser = null;
+let citizenIncidents = [];
+let citizenSelectedIncidentId = null;
 
 let citizenMap = null;
 let citizenMarker = null;
+let citizenLocation = null;
 
-let cameraStream = null;
-let audioStream = null;
-let mediaRecorder = null;
+let citizenSocket = null;
+let citizenReconnectTimer = null;
 
-let recordedChunks = [];
-let attachedFiles = [];
 
-let selectedRating = 0;
-let currentPage = 1;
+// ==========================================
+// КӨМЕКШІ ФУНКЦИЯЛАР
+// ==========================================
 
-let chatSocket = null;
+function citizenElement(id) {
+    return document.getElementById(id);
+}
 
-let localStream = null;
-let peerConnection = null;
-let currentCallId = null;
+function citizenSetText(id, value) {
+    const element = citizenElement(id);
 
-const ICE_SERVERS = {
-    iceServers: [
-        { urls: "stun:stun.l.google.com:19302" }
-    ]
-};
-
-/* ==========================================
-   INITIALIZATION
-========================================== */
-
-document.addEventListener("DOMContentLoaded", async () => {
-
-    const user = await checkAuth(["citizen"]);
-
-    if (!user) return;
-
-    const nameElement =
-        document.getElementById("citizenName");
-
-    if (nameElement) {
-        nameElement.textContent =
-            user.full_name || "Азамат";
+    if (element) {
+        element.textContent = value ?? "—";
     }
+}
 
-    const incidentForm =
-        document.getElementById("incidentForm");
+function citizenEscape(value) {
+    return String(value ?? "").replace(
+        /[&<>"']/g,
+        character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[character]
+    );
+}
 
-    if (incidentForm) {
-        incidentForm.addEventListener(
-            "submit",
-            submitIncident
-        );
+function citizenFormatDate(value) {
+    if (!value) return "—";
+
+    const date = new Date(value);
+
+    return Number.isNaN(date.getTime())
+        ? String(value)
+        : date.toLocaleString("kk-KZ");
+}
+
+function citizenStatusLabel(status) {
+    return {
+        new: "Жаңа",
+        active: "Орындалуда",
+        success: "Аяқталды",
+        cancelled: "Бас тартылды"
+    }[status] || status;
+}
+
+function citizenShowMessage(message, isError = false) {
+    const element =
+        citizenElement("citizenNotification");
+
+    if (element) {
+        element.textContent = message;
+        element.style.display = "block";
+        element.style.color = isError
+            ? "#ff8c95"
+            : "#63d8a2";
+    } else {
+        alert(message);
     }
+}
 
-    const fileInput =
-        document.getElementById("incidentFiles");
+function citizenGetItems(result) {
+    if (Array.isArray(result)) return result;
 
-    if (fileInput) {
-        fileInput.addEventListener("change", event => {
+    return Array.isArray(result?.items)
+        ? result.items
+        : [];
+}
 
-            attachedFiles.push(...event.target.files);
 
-            renderMediaPreview();
-        });
-    }
-
-    const messageInput =
-        document.getElementById("citizenMessageInput");
-
-    if (messageInput) {
-        messageInput.addEventListener("keydown", event => {
-
-            if (event.key === "Enter") {
-                sendCitizenMessage();
-            }
-        });
-    }
-
-    await loadDashboard();
-    await loadMyRequests();
-
-    connectCitizenChat();
-
-});
-
-/* ==========================================
-   SECTION NAVIGATION
-========================================== */
+// ==========================================
+// БӨЛІМДЕРДІ АУЫСТЫРУ
+// ==========================================
 
 function showCitizenSection(sectionId, button = null) {
-
     document.querySelectorAll(".citizen-section")
         .forEach(section => {
-
             section.classList.remove("active");
+            section.style.display = "none";
         });
 
-    const target =
-        document.getElementById(sectionId);
+    const selected = citizenElement(sectionId);
 
-    if (!target) return;
+    if (!selected) return;
 
-    target.classList.add("active");
+    selected.classList.add("active");
+    selected.style.display = "block";
 
-    document.querySelectorAll(".sidebar-menu button")
-        .forEach(item => {
-            item.classList.remove("active");
-        });
+    document.querySelectorAll(
+        ".citizen-sidebar button, .sidebar-menu button"
+    ).forEach(item => item.classList.remove("active"));
 
     if (button) {
         button.classList.add("active");
     }
 
-    if (sectionId === "map") {
+    if (sectionId.toLowerCase().includes("map")) {
+        citizenInitializeMap();
 
         setTimeout(() => {
-
-            initializeCitizenMap();
-
-            citizenMap.invalidateSize();
-
+            citizenMap?.invalidateSize();
         }, 150);
     }
 
-    if (sectionId === "requests") {
-        loadMyRequests();
-    }
-
-    if (sectionId === "dashboard") {
-        loadDashboard();
+    if (sectionId.toLowerCase().includes("chat")) {
+        citizenLoadMessages();
     }
 }
 
-/* ==========================================
-   DASHBOARD STATISTICS
-========================================== */
 
-async function loadDashboard() {
+// ==========================================
+// АЗАМАТ СТАТИСТИКАСЫ
+// ==========================================
 
+async function citizenLoadDashboard() {
     try {
-
         const data = await apiRequest(
             "/citizen/dashboard"
         );
 
-        setText("totalRequests", data.total || 0);
-        setText("newRequests", data.new || 0);
-        setText("activeRequests", data.active || 0);
-        setText("completedRequests", data.completed || 0);
+        const values = {
+            citizenTotalIncidents:
+                data.total_requests ?? data.total ?? 0,
+
+            citizenNewIncidents:
+                data.new_requests ?? data.new ?? 0,
+
+            citizenActiveIncidents:
+                data.active_requests ?? data.active ?? 0,
+
+            citizenCompletedIncidents:
+                data.completed_requests ??
+                data.completed ??
+                data.success ??
+                0
+        };
+
+        for (const [id, value] of Object.entries(values)) {
+            citizenSetText(id, value);
+        }
 
     } catch (error) {
-
-        console.error("Dashboard қатесі:", error);
+        console.error("Статистика қатесі:", error);
     }
 }
 
-function setText(id, value) {
 
-    const element = document.getElementById(id);
+// ==========================================
+// ӨТІНІШ ЖІБЕРУ
+// ==========================================
 
-    if (element) {
-        element.textContent = value;
+
+async function citizenSubmitIncident(event) {
+    event?.preventDefault();
+
+    const form = document.getElementById("incidentForm");
+    if (!form) {
+        alert("Өтініш формасы табылмады");
+        return;
     }
-}
 
-/* ==========================================
-   INCIDENT REPORT
-========================================== */
+    const value = id =>
+        document.getElementById(id)?.value.trim() || "";
 
-async function submitIncident(event) {
-
-    event.preventDefault();
-
-    const title =
-        document.getElementById("incidentTitle")
-            .value.trim();
-
-    const type =
-        document.getElementById("incidentType")
-            .value;
-
-    const address =
-        document.getElementById("incidentAddress")
-            .value.trim();
-
-    const description =
-        document.getElementById("incidentDescription")
-            .value.trim();
+    const title = value("incidentTitle");
+    const type = value("incidentType");
+    const address = value("incidentAddress");
+    const description = value("incidentDescription");
 
     if (!title || !type || !address || !description) {
-
-        alert("Барлық міндетті жолдарды толтырыңыз!");
-
+        alert("Барлық міндетті өрістерді толтырыңыз");
         return;
     }
 
@@ -204,918 +201,1031 @@ async function submitIncident(event) {
     formData.append("address", address);
     formData.append("description", description);
 
-    attachedFiles.forEach(file => {
-        formData.append("files", file);
-    });
+    if (citizenLocation?.latitude != null) {
+        formData.append("latitude", citizenLocation.latitude);
+    }
+
+    if (citizenLocation?.longitude != null) {
+        formData.append("longitude", citizenLocation.longitude);
+    }
+
+    const files = document.getElementById("incidentFiles")?.files;
+
+    if (files) {
+        for (const file of files) {
+            formData.append("files", file);
+        }
+    }
+
+    const button = form.querySelector('button[type="submit"]');
+
+    if (button) button.disabled = true;
 
     try {
-
-        const response = await fetch(
-            API_URL + "/incidents",
-            {
-                method: "POST",
-                credentials: "include",
-                body: formData
-            }
-        );
+        const response = await fetch("/api/citizen/incidents", {
+            method: "POST",
+            credentials: "same-origin",
+            body: formData
+        });
 
         const data = await response.json();
 
         if (!response.ok) {
-
             throw new Error(
-                data.detail || "Өтініш жіберілмеді"
+                typeof data.detail === "string"
+                    ? data.detail
+                    : `HTTP ${response.status}`
             );
         }
 
-        alert("✅ Өтініш сәтті жіберілді!");
+        alert(
+            "Өтініш сәтті жіберілді! №" +
+            (data.incident_id || data.id)
+        );
 
-        document.getElementById("incidentForm").reset();
+        form.reset();
 
-        attachedFiles = [];
+        if (typeof citizenLoadDashboard === "function") {
+            citizenLoadDashboard().catch(console.error);
+        }
 
-        renderMediaPreview();
-
-        await stopCamera();
-
-        await loadDashboard();
-
-        showCitizenSection("requests");
+        if (typeof citizenLoadIncidents === "function") {
+            citizenLoadIncidents().catch(console.error);
+        }
 
     } catch (error) {
-
-        alert("Қате: " + error.message);
+        console.error("Өтініш жіберу қатесі:", error);
+citizenShowMessage("Қате: " + error.message, true);
+    } finally {
+        if (button) button.disabled = false;
     }
 }
 
-/* ==========================================
-   CAMERA
-========================================== */
 
-async function openCamera() {
+
+// ==========================================
+// МЕНІҢ ӨТІНІШТЕРІМ
+// ==========================================
+
+async function citizenLoadIncidents() {
+    try {
+        const result = await apiRequest(
+            "/citizen/incidents?limit=100"
+        );
+
+        citizenIncidents = citizenGetItems(result);
+
+        const container =
+            citizenElement("citizenIncidentsList") ||
+            citizenElement("myIncidentsList");
+
+        if (!container) return;
+
+        container.replaceChildren();
+
+        if (citizenIncidents.length === 0) {
+            container.textContent =
+                "Әзірге өтініштер жоқ.";
+            return;
+        }
+
+        citizenIncidents.forEach(incident => {
+            const card = document.createElement("div");
+
+            card.className = "citizen-incident-card";
+
+            card.style.cssText = `
+                padding: 18px;
+                margin-bottom: 12px;
+                border-radius: 12px;
+                background: #17354e;
+                color: white;
+            `;
+
+            const title = document.createElement("h3");
+            title.textContent =
+                `№${incident.id} — ${incident.title}`;
+
+            const address = document.createElement("p");
+            address.textContent =
+                `📍 ${incident.address}`;
+
+            const status = document.createElement("p");
+            status.textContent =
+                `Мәртебе: ${citizenStatusLabel(incident.status)}`;
+
+            const date = document.createElement("p");
+            date.textContent =
+                citizenFormatDate(incident.created_at);
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Толық ақпарат";
+            button.className = "btn btn-primary";
+
+            button.addEventListener("click", () => {
+                citizenOpenIncident(incident.id);
+            });
+
+            card.append(
+                title,
+                address,
+                status,
+                date,
+                button
+            );
+
+            container.appendChild(card);
+        });
+
+    } catch (error) {
+        citizenShowMessage(
+            "Өтініштерді жүктеу қатесі: " +
+            error.message,
+            true
+        );
+    }
+}
+
+
+// ==========================================
+// ӨТІНІШТІҢ ТОЛЫҚ АҚПАРАТЫ
+// ==========================================
+
+async function citizenOpenIncident(incidentId) {
+    try {
+        const incident = await apiRequest(
+            `/citizen/incidents/${incidentId}`
+        );
+
+        citizenSelectedIncidentId = incident.id;
+
+        const container =
+            citizenElement("citizenIncidentDetails");
+
+        if (container) {
+            container.replaceChildren();
+
+            const heading = document.createElement("h3");
+            heading.textContent =
+                `№${incident.id} — ${incident.title}`;
+
+            const description = document.createElement("p");
+            description.textContent = incident.description;
+
+            const address = document.createElement("p");
+            address.textContent =
+                `Мекенжай: ${incident.address}`;
+
+            const status = document.createElement("p");
+            status.textContent =
+                `Мәртебе: ${citizenStatusLabel(incident.status)}`;
+
+            container.append(
+                heading,
+                description,
+                address,
+                status
+            );
+
+            if (incident.files?.length) {
+                const filesTitle =
+                    document.createElement("h4");
+
+                filesTitle.textContent =
+                    "Тіркелген файлдар";
+
+                container.appendChild(filesTitle);
+
+                incident.files.forEach(file => {
+                    const link =
+                        document.createElement("a");
+
+                    link.href =
+                        `/api/citizen/files/${file.id}`;
+
+                    link.textContent =
+                        `📎 ${file.filename}`;
+
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+
+                    link.style.cssText = `
+                        display: block;
+                        color: #72c8ff;
+                        margin: 8px 0;
+                    `;
+
+                    container.appendChild(link);
+                });
+            }
+        }
+
+        await citizenLoadMessages();
+
+    } catch (error) {
+        citizenShowMessage(
+            error.message,
+            true
+        );
+    }
+}
+
+
+// ==========================================
+// LEAFLET КАРТАСЫ
+// ==========================================
+
+function citizenInitializeMap() {
+    if (citizenMap) {
+        citizenMap.invalidateSize();
+        return;
+    }
+
+    const mapElement =
+        citizenElement("citizenMap") ||
+        citizenElement("incidentMap");
+
+    if (!mapElement || typeof L === "undefined") {
+        return;
+    }
+
+    citizenMap = L.map(mapElement).setView(
+        [43.238949, 76.889709],
+        11
+    );
+
+    L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            attribution: "© OpenStreetMap contributors",
+            maxZoom: 19
+        }
+    ).addTo(citizenMap);
+
+    citizenMap.on("click", event => {
+        citizenSetLocation(
+            event.latlng.lat,
+            event.latlng.lng
+        );
+    });
+}
+
+function citizenSetLocation(lat, lng) {
+    citizenLocation = { lat, lng };
+
+    if (!citizenMap) return;
+
+    if (citizenMarker) {
+        citizenMarker.setLatLng([lat, lng]);
+    } else {
+        citizenMarker = L.marker(
+            [lat, lng]
+        ).addTo(citizenMap);
+    }
+
+    citizenMap.setView([lat, lng], 15);
+
+    citizenSetText(
+        "citizenCoordinates",
+        `${lat.toFixed(6)}, ${lng.toFixed(6)}`
+    );
+}
+
+function citizenGetMyLocation() {
+    if (!navigator.geolocation) {
+        citizenShowMessage(
+            "Геолокация қолжетімсіз",
+            true
+        );
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        position => {
+            citizenInitializeMap();
+
+            citizenSetLocation(
+                position.coords.latitude,
+                position.coords.longitude
+            );
+
+            citizenShowMessage(
+                "Орналасқан жер анықталды"
+            );
+        },
+        error => {
+            citizenShowMessage(
+                "Геолокация қатесі: " +
+                error.message,
+                true
+            );
+        },
+        {
+            enableHighAccuracy: true,
+            timeout: 15000
+        }
+    );
+}
+
+
+// ==========================================
+// WEBSOCKET ЧАТ
+// ==========================================
+
+function citizenConnectSocket() {
+    if (
+        citizenSocket &&
+        (
+            citizenSocket.readyState === WebSocket.OPEN ||
+            citizenSocket.readyState === WebSocket.CONNECTING
+        )
+    ) {
+        return;
+    }
+
+    const protocol =
+        location.protocol === "https:"
+            ? "wss:"
+            : "ws:";
+
+    citizenSocket = new WebSocket(
+        `${protocol}//${location.host}/ws/chat`
+    );
+
+    citizenSocket.onopen = () => {
+        citizenSetText(
+            "citizenChatStatus",
+            "🟢 Байланыс орнатылды"
+        );
+    };
+
+    citizenSocket.onmessage = event => {
+        let data;
+
+        try {
+            data = JSON.parse(event.data);
+        } catch {
+            return;
+        }
+
+        if (data.type === "chat") {
+            if (
+                Number(data.incident_id) ===
+                Number(citizenSelectedIncidentId)
+            ) {
+                citizenAddMessage(
+                    data.message || data
+                );
+            }
+        }
+
+        if (data.type === "error") {
+            console.warn(
+                "WebSocket:",
+                data.message
+            );
+        }
+
+        if (data.type === "call_signal") {
+            // Қоңырауды өңдеу WebRTC
+            // модуліне қосылады.
+            if (
+                typeof window.citizenHandleCallSignal ===
+                "function"
+            ) {
+                window.citizenHandleCallSignal(data);
+            }
+        }
+    };
+
+    citizenSocket.onclose = () => {
+        citizenSetText(
+            "citizenChatStatus",
+            "🔴 Байланыс үзілді"
+        );
+
+        clearTimeout(citizenReconnectTimer);
+
+        citizenReconnectTimer = setTimeout(
+            citizenConnectSocket,
+            3000
+        );
+    };
+
+    citizenSocket.onerror = error => {
+        console.error(
+            "WebSocket қатесі:",
+            error
+        );
+    };
+}
+
+
+// ==========================================
+// ЧАТ ХАБАРЛАМАЛАРЫН КӨРСЕТУ
+// ==========================================
+
+function citizenAddMessage(message) {
+    const container =
+        citizenElement("citizenChatMessages");
+
+    if (!container) return;
+
+    const element = document.createElement("div");
+
+    const isMine =
+        Number(message.sender_id) ===
+        Number(citizenUser?.id);
+
+    element.className = isMine
+        ? "message sent"
+        : "message received";
+
+    element.style.cssText = `
+        padding: 12px;
+        margin: 9px 0;
+        border-radius: 10px;
+        max-width: 80%;
+        overflow-wrap: anywhere;
+        background: ${isMine ? "#087bd7" : "#34546d"};
+        color: white;
+        ${isMine ? "margin-left:auto;" : ""}
+    `;
+
+    const sender = document.createElement("strong");
+    sender.textContent = isMine
+        ? "Мен"
+        : (message.sender_name || "Оператор");
+
+    const text = document.createElement("p");
+    text.textContent = message.text || "";
+
+    element.append(sender, text);
+    container.appendChild(element);
+
+    container.scrollTop =
+        container.scrollHeight;
+}
+
+
+// ==========================================
+// ЧАТ ТАРИХЫН ЖҮКТЕУ
+// ==========================================
+
+async function citizenLoadMessages() {
+    if (!citizenSelectedIncidentId) return;
+
+    const container =
+        citizenElement("citizenChatMessages");
 
     try {
+        const result = await apiRequest(
+            `/chat/messages?incident_id=${citizenSelectedIncidentId}`
+        );
 
-        await stopCamera();
+        if (container) {
+            container.replaceChildren();
+        }
 
-        cameraStream =
+        citizenGetItems(result).forEach(
+            citizenAddMessage
+        );
+
+    } catch (error) {
+        console.error(
+            "Чат тарихы қатесі:",
+            error
+        );
+    }
+}
+
+
+// ==========================================
+// ХАБАРЛАМА ЖІБЕРУ
+// ==========================================
+
+async function citizenSendMessage() {
+    const input =
+        citizenElement("citizenMessageInput");
+
+    const text = input?.value.trim();
+
+    if (!text) return;
+
+    if (!citizenSelectedIncidentId) {
+        citizenShowMessage(
+            "Алдымен өтінішті таңдаңыз",
+            true
+        );
+        return;
+    }
+
+    try {
+        if (
+            citizenSocket?.readyState ===
+            WebSocket.OPEN
+        ) {
+            citizenSocket.send(
+                JSON.stringify({
+                    type: "chat",
+                    incident_id:
+                        citizenSelectedIncidentId,
+                    text
+                })
+            );
+        } else {
+            // WebSocket өшіп тұрса,
+            // REST API арқылы жібереміз.
+            await apiRequest("/chat/messages", {
+                method: "POST",
+                body: {
+                    incident_id:
+                        citizenSelectedIncidentId,
+                    text
+                }
+            });
+
+            await citizenLoadMessages();
+        }
+
+        input.value = "";
+
+    } catch (error) {
+        citizenShowMessage(
+            error.message,
+            true
+        );
+    }
+}
+
+
+// ==========================================
+// ҚЫЗМЕТТІ БАҒАЛАУ
+// ==========================================
+
+async function citizenSubmitRating(
+    score,
+    comment = ""
+) {
+    try {
+        const result = await apiRequest(
+            "/citizen/ratings",
+            {
+                method: "POST",
+                body: {
+                    score: Number(score),
+                    comment,
+                    incident_id:
+                        citizenSelectedIncidentId
+                }
+            }
+        );
+
+        citizenShowMessage(
+            result.message ||
+            "Бағалауыңыз сақталды"
+        );
+
+    } catch (error) {
+        citizenShowMessage(
+            error.message,
+            true
+        );
+    }
+}
+
+
+// ==========================================
+// БЕТ ЖҮКТЕЛГЕН КЕЗДЕ
+// ==========================================
+
+document.addEventListener(
+    "DOMContentLoaded",
+    async () => {
+        citizenUser = await checkAuth(["citizen"]);
+
+        if (!citizenUser) return;
+
+        citizenSetText(
+            "citizenName",
+            citizenUser.full_name
+        );
+
+        citizenSetText(
+            "citizenProfileName",
+            citizenUser.full_name
+        );
+
+        citizenSetText(
+            "citizenProfileEmail",
+            citizenUser.email
+        );
+
+        const incidentForm =
+            citizenElement("incidentForm") ||
+            citizenElement("citizenIncidentForm");
+
+        if (incidentForm) {
+            incidentForm.addEventListener(
+                "submit",
+                citizenSubmitIncident
+            );
+        }
+
+        const messageInput =
+            citizenElement("citizenMessageInput");
+
+        if (messageInput) {
+            messageInput.addEventListener(
+                "keydown",
+                event => {
+                    if (event.key === "Enter") {
+                        event.preventDefault();
+                        citizenSendMessage();
+                    }
+                }
+            );
+        }
+
+        await Promise.all([
+            citizenLoadDashboard(),
+            citizenLoadIncidents()
+        ]);
+
+        citizenConnectSocket();
+        citizenInitializeMap();
+    }
+);
+
+
+// ==========================================
+// ГЛОБАЛ ФУНКЦИЯЛАР
+// ==========================================
+
+window.showCitizenSection =
+    showCitizenSection;
+
+window.citizenLoadDashboard =
+    citizenLoadDashboard;
+
+window.citizenLoadIncidents =
+    citizenLoadIncidents;
+
+window.citizenOpenIncident =
+    citizenOpenIncident;
+
+window.citizenSubmitIncident =
+    citizenSubmitIncident;
+
+window.citizenInitializeMap =
+    citizenInitializeMap;
+
+window.citizenGetMyLocation =
+    citizenGetMyLocation;
+
+window.citizenSendMessage =
+    citizenSendMessage;
+
+window.citizenSubmitRating =
+    citizenSubmitRating;
+
+/* ==========================================
+   QAMQOR 2.0 — HTML / JS СӘЙКЕСТЕНДІРУ
+   citizen.js файлының соңына қосылады
+========================================== */
+
+// 1. Статистика ID-лерін сәйкестендіру
+
+const originalCitizenDashboard = citizenLoadDashboard;
+
+window.citizenLoadDashboard = async function () {
+    await originalCitizenDashboard();
+
+    const data = await apiRequest("/citizen/dashboard");
+
+    const fields = {
+        totalRequests: data.total_requests ?? data.total ?? 0,
+        newRequests: data.new_requests ?? data.new ?? 0,
+        activeRequests: data.active_requests ?? data.active ?? 0,
+        completedRequests:
+            data.completed_requests ??
+            data.completed ??
+            data.success ?? 0
+    };
+
+    Object.entries(fields).forEach(([id, value]) => {
+        citizenSetText(id, value);
+    });
+};
+
+
+// 2. Өтініштерді HTML кестесінде көрсету
+
+window.loadMyRequests = async function () {
+    const tbody = document.getElementById("requestsTableBody");
+    if (!tbody) return;
+
+    try {
+        const result = await apiRequest(
+            "/citizen/incidents?page=1&limit=100"
+        );
+
+        const items = citizenGetItems(result);
+        citizenIncidents = items;
+
+        tbody.replaceChildren();
+
+        if (!items.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+
+            td.colSpan = 6;
+            td.textContent = "Әзірге өтініштер жоқ.";
+
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        items.forEach(incident => {
+            const tr = document.createElement("tr");
+
+            const values = [
+                incident.id,
+                incident.title,
+                incident.type,
+                incident.address,
+                citizenStatusLabel(incident.status),
+                citizenFormatDate(incident.created_at)
+            ];
+
+            values.forEach(value => {
+                const td = document.createElement("td");
+                td.textContent = value ?? "—";
+                tr.appendChild(td);
+            });
+
+            tr.style.cursor = "pointer";
+            tr.title = "Өтінішті таңдау";
+
+            tr.addEventListener("click", async () => {
+                citizenSelectedIncidentId = incident.id;
+
+                await citizenOpenIncident(incident.id);
+
+                citizenShowMessage(
+                    `№${incident.id} өтініші таңдалды. Енді операторға хабарлама жаза аласыз.`
+                );
+            });
+
+            tbody.appendChild(tr);
+        });
+
+    } catch (error) {
+        citizenShowMessage(error.message, true);
+    }
+};
+
+
+// 3. Бөлімдерді ауыстырғанда деректерді жаңарту
+
+const originalShowCitizenSection = showCitizenSection;
+
+window.showCitizenSection = function (sectionId, button = null) {
+    originalShowCitizenSection(sectionId, button);
+
+    if (sectionId === "dashboard") {
+        window.citizenLoadDashboard().catch(console.error);
+    }
+
+    if (sectionId === "requests") {
+        window.loadMyRequests();
+    }
+
+    if (sectionId === "chat") {
+        if (!citizenSelectedIncidentId) {
+            citizenSetText(
+                "chatConnectionStatus",
+                "Хабарлама жазу үшін «Менің өтініштерім» бөлімінен өтініш таңдаңыз."
+            );
+        } else {
+            citizenLoadMessages();
+        }
+    }
+};
+
+
+// 4. Карта және чат функциялары
+
+window.getMyLocation = citizenGetMyLocation;
+window.sendCitizenMessage = citizenSendMessage;
+
+
+// 5. Камера және фото
+
+let citizenCameraStream = null;
+let citizenCapturedFiles = [];
+let citizenAudioRecorder = null;
+let citizenAudioChunks = [];
+
+window.openCamera = async function () {
+    try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+            throw new Error("Камера қолжетімсіз");
+        }
+
+        citizenCameraStream =
             await navigator.mediaDevices.getUserMedia({
                 video: true,
                 audio: false
             });
 
-        const video =
-            document.getElementById("cameraPreview");
+        const preview = document.getElementById("cameraPreview");
 
-        video.srcObject = cameraStream;
+        if (preview) {
+            preview.srcObject = citizenCameraStream;
+            await preview.play();
+        }
 
-        setText("mediaStatus", "📷 Камера қосылды");
+        citizenSetText("mediaStatus", "Камера қосылды");
 
     } catch (error) {
-
-        alert(
-            "Камераны ашу мүмкін болмады: " +
-            error.message
+        citizenShowMessage(
+            "Камера ашылмады: " + error.message,
+            true
         );
     }
-}
+};
 
-function takePhoto() {
+window.takePhoto = async function () {
+    const video = document.getElementById("cameraPreview");
+    const canvas = document.getElementById("photoCanvas");
 
-    const video =
-        document.getElementById("cameraPreview");
-
-    const canvas =
-        document.getElementById("photoCanvas");
-
-    if (!cameraStream || !video.videoWidth) {
-
-        alert("Алдымен камераны ашыңыз!");
-
+    if (!video || !canvas || !citizenCameraStream) {
+        citizenShowMessage("Алдымен камераны ашыңыз", true);
         return;
     }
 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    const context = canvas.getContext("2d");
+    if (!canvas.width || !canvas.height) {
+        citizenShowMessage("Камера әлі дайын емес", true);
+        return;
+    }
 
-    context.drawImage(
-        video,
-        0,
-        0,
-        canvas.width,
-        canvas.height
+    canvas.getContext("2d").drawImage(
+        video, 0, 0, canvas.width, canvas.height
     );
 
     canvas.toBlob(blob => {
-
         if (!blob) return;
 
         const file = new File(
             [blob],
-            "photo-" + Date.now() + ".jpg",
+            `qamqor_photo_${Date.now()}.jpg`,
             { type: "image/jpeg" }
         );
 
-        attachedFiles.push(file);
+        citizenCapturedFiles.push(file);
 
-        renderMediaPreview();
+        const preview = document.getElementById("mediaPreview");
 
-        setText(
-            "mediaStatus",
-            "✅ Фото түсірілді"
-        );
+        if (preview) {
+            const image = document.createElement("img");
+            const url = URL.createObjectURL(blob);
 
-    }, "image/jpeg", 0.9);
-}
+            image.src = url;
+            image.alt = "Түсірілген фото";
+            image.style.cssText =
+                "width:160px;max-width:100%;border-radius:10px;margin:8px;";
 
-async function stopCamera() {
-
-    if (cameraStream) {
-
-        cameraStream.getTracks().forEach(track => {
-            track.stop();
-        });
-
-        cameraStream = null;
-    }
-
-    const video =
-        document.getElementById("cameraPreview");
-
-    if (video) {
-        video.srcObject = null;
-    }
-}
-
-/* ==========================================
-   AUDIO RECORDING
-========================================== */
-
-async function startAudioRecording() {
-
-    try {
-
-        if (mediaRecorder &&
-            mediaRecorder.state === "recording") {
-
-            alert("Аудио қазір жазылып жатыр!");
-
-            return;
+            image.onload = () => URL.revokeObjectURL(url);
+            preview.appendChild(image);
         }
 
-        audioStream =
+        citizenSetText("mediaStatus", "Фото түсірілді");
+
+    }, "image/jpeg", 0.9);
+};
+
+
+// 6. Аудио жазу
+
+window.startAudioRecording = async function () {
+    try {
+        if (!window.MediaRecorder) {
+            throw new Error("Браузер аудио жазуды қолдамайды");
+        }
+
+        const stream =
             await navigator.mediaDevices.getUserMedia({
                 audio: true
             });
 
-        recordedChunks = [];
+        citizenAudioChunks = [];
+        citizenAudioRecorder = new MediaRecorder(stream);
 
-        const preferredType =
-            "audio/webm;codecs=opus";
-
-        const options =
-            MediaRecorder.isTypeSupported(preferredType)
-                ? { mimeType: preferredType }
-                : {};
-
-        mediaRecorder =
-            new MediaRecorder(audioStream, options);
-
-        mediaRecorder.ondataavailable = event => {
-
+        citizenAudioRecorder.ondataavailable = event => {
             if (event.data.size > 0) {
-                recordedChunks.push(event.data);
+                citizenAudioChunks.push(event.data);
             }
         };
 
-        mediaRecorder.onstop = () => {
-
-            const mimeType =
-                mediaRecorder.mimeType || "audio/webm";
-
-            const extension =
-                mimeType.includes("mp4") ? "m4a" : "webm";
-
-            const blob = new Blob(
-                recordedChunks,
-                { type: mimeType }
-            );
+        citizenAudioRecorder.onstop = () => {
+            const blob = new Blob(citizenAudioChunks, {
+                type: citizenAudioRecorder.mimeType
+            });
 
             const file = new File(
                 [blob],
-                "audio-" + Date.now() + "." + extension,
-                { type: mimeType }
+                `qamqor_audio_${Date.now()}.webm`,
+                { type: blob.type || "audio/webm" }
             );
 
-            attachedFiles.push(file);
+            citizenCapturedFiles.push(file);
 
-            renderMediaPreview();
+            stream.getTracks().forEach(track => track.stop());
 
-            if (audioStream) {
-
-                audioStream.getTracks().forEach(track => {
-                    track.stop();
-                });
-
-                audioStream = null;
-            }
-
-            setText(
+            citizenSetText(
                 "mediaStatus",
-                "✅ Аудио сақталды"
+                "Аудио жазылды"
             );
         };
 
-        mediaRecorder.start();
+        citizenAudioRecorder.start();
 
-        setText(
+        citizenSetText(
             "mediaStatus",
             "🔴 Аудио жазылып жатыр..."
         );
 
     } catch (error) {
-
-        alert(
-            "Микрофонды қосу мүмкін болмады: " +
-            error.message
-        );
+        citizenShowMessage(error.message, true);
     }
-}
+};
 
-function stopAudioRecording() {
+window.stopAudioRecording = function () {
+    if (
+        citizenAudioRecorder &&
+        citizenAudioRecorder.state === "recording"
+    ) {
+        citizenAudioRecorder.stop();
+    }
+};
 
-    if (!mediaRecorder ||
-        mediaRecorder.state !== "recording") {
 
-        alert("Қазір аудио жазылып жатқан жоқ!");
+// 7. Бағалау
 
+let citizenRatingScore = 0;
+
+window.setRating = function (score) {
+    citizenRatingScore = score;
+
+    document.querySelectorAll(".rating-stars button")
+        .forEach((button, index) => {
+            button.style.opacity =
+                index < score ? "1" : "0.35";
+        });
+};
+
+window.submitRating = async function () {
+    if (!citizenSelectedIncidentId) {
+        citizenShowMessage(
+            "Алдымен аяқталған өтінішті таңдаңыз",
+            true
+        );
         return;
     }
 
-    mediaRecorder.stop();
-}
-
-/* ==========================================
-   MEDIA PREVIEW
-========================================== */
-
-function renderMediaPreview() {
-
-    const container =
-        document.getElementById("mediaPreview");
-
-    if (!container) return;
-
-    container.replaceChildren();
-
-    attachedFiles.forEach((file, index) => {
-
-        const wrapper =
-            document.createElement("div");
-
-        wrapper.style.position = "relative";
-
-        const url = URL.createObjectURL(file);
-
-        let element;
-
-        if (file.type.startsWith("image/")) {
-
-            element = document.createElement("img");
-
-        } else if (file.type.startsWith("video/")) {
-
-            element = document.createElement("video");
-
-            element.controls = true;
-
-        } else if (file.type.startsWith("audio/")) {
-
-            element = document.createElement("audio");
-
-            element.controls = true;
-            element.style.width = "200px";
-
-        } else {
-
-            URL.revokeObjectURL(url);
-            return;
-        }
-
-        element.src = url;
-
-        element.addEventListener(
-            "loadeddata",
-            () => URL.revokeObjectURL(url),
-            { once: true }
+    if (!citizenRatingScore) {
+        citizenShowMessage(
+            "1-ден 5-ке дейін баға таңдаңыз",
+            true
         );
-
-        if (element.tagName === "IMG") {
-
-            element.addEventListener(
-                "load",
-                () => URL.revokeObjectURL(url),
-                { once: true }
-            );
-        }
-
-        const removeButton =
-            document.createElement("button");
-
-        removeButton.type = "button";
-        removeButton.textContent = "✕";
-
-        removeButton.style.cssText = `
-            position:absolute;
-            top:5px;
-            right:5px;
-            background:#ff455c;
-            color:white;
-            border:none;
-            border-radius:50%;
-            width:25px;
-            height:25px;
-        `;
-
-        removeButton.onclick = () => {
-
-            attachedFiles.splice(index, 1);
-
-            renderMediaPreview();
-        };
-
-        wrapper.appendChild(element);
-        wrapper.appendChild(removeButton);
-
-        container.appendChild(wrapper);
-    });
-}
-
-/* ==========================================
-   MY REQUESTS
-========================================== */
-
-async function loadMyRequests() {
-
-    const search =
-        document.getElementById("requestSearch")
-            ?.value || "";
-
-    const status =
-        document.getElementById("requestFilter")
-            ?.value || "";
-
-    const params = new URLSearchParams({
-        page: currentPage,
-        limit: 10,
-        search: search,
-        status: status
-    });
-
-    const table =
-        document.getElementById("myRequestsTable");
-
-    if (!table) return;
-
-    try {
-
-        const data = await apiRequest(
-            "/incidents/my?" + params.toString()
-        );
-
-        table.replaceChildren();
-
-        if (!data.items || data.items.length === 0) {
-
-            const row = document.createElement("tr");
-
-            const cell = document.createElement("td");
-
-            cell.colSpan = 5;
-
-            cell.textContent = "Өтініштер табылмады";
-
-            row.appendChild(cell);
-            table.appendChild(row);
-
-            return;
-        }
-
-        data.items.forEach(item => {
-
-            const row = document.createElement("tr");
-
-            const values = [
-                item.id,
-                item.title,
-                item.address,
-                new Date(item.created_at)
-                    .toLocaleDateString("kk-KZ"),
-                getStatusText(item.status)
-            ];
-
-            values.forEach(value => {
-
-                const cell = document.createElement("td");
-
-                cell.textContent = value ?? "";
-
-                row.appendChild(cell);
-            });
-
-            table.appendChild(row);
-        });
-
-        renderPagination(data.total || 0);
-
-    } catch (error) {
-
-        table.textContent =
-            "Өтініштерді жүктеу мүмкін болмады: " +
-            error.message;
-    }
-}
-
-function getStatusText(status) {
-
-    const statuses = {
-        new: "🆕 Жаңа",
-        active: "🚔 Орындалуда",
-        success: "✅ Аяқталған"
-    };
-
-    return statuses[status] || status;
-}
-
-function renderPagination(total) {
-
-    const container =
-        document.getElementById("requestPagination");
-
-    if (!container) return;
-
-    container.replaceChildren();
-
-    const totalPages = Math.ceil(total / 10);
-
-    for (let page = 1; page <= totalPages; page++) {
-
-        const button = document.createElement("button");
-
-        button.className = "btn btn-outline";
-
-        button.textContent = page;
-
-        button.style.marginRight = "8px";
-
-        button.onclick = () => {
-
-            currentPage = page;
-
-            loadMyRequests();
-        };
-
-        container.appendChild(button);
-    }
-}
-
-/* ==========================================
-   LEAFLET MAP
-========================================== */
-
-function initializeCitizenMap() {
-
-    if (citizenMap) return;
-
-    citizenMap = L.map("citizenMap").setView(
-        [48.0196, 66.9237],
-        5
-    );
-
-    L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-            attribution: "&copy; OpenStreetMap contributors",
-            maxZoom: 19
-        }
-    ).addTo(citizenMap);
-}
-
-function getMyLocation() {
-
-    if (!navigator.geolocation) {
-
-        alert("Геолокация қолжетімсіз!");
-
-        return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-
-        position => {
-
-            initializeCitizenMap();
-
-            const latitude =
-                position.coords.latitude;
-
-            const longitude =
-                position.coords.longitude;
-
-            citizenMap.setView(
-                [latitude, longitude],
-                15
-            );
-
-            if (citizenMarker) {
-                citizenMap.removeLayer(citizenMarker);
-            }
-
-            citizenMarker = L.marker([
-                latitude,
-                longitude
-            ]).addTo(citizenMap);
-
-            citizenMarker.bindPopup(
-                "📍 Сіздің орналасқан жеріңіз"
-            ).openPopup();
-
-        },
-
-        error => {
-
-            alert(
-                "Орналасқан жер анықталмады: " +
-                error.message
-            );
-        }
-    );
-}
-
-/* ==========================================
-   CITIZEN CHAT
-========================================== */
-
-function connectCitizenChat() {
-
-    const protocol =
-        location.protocol === "https:" ? "wss:" : "ws:";
-
-    const socketUrl =
-        `${protocol}//${location.host}/ws/chat`;
-
-    chatSocket = new WebSocket(socketUrl);
-
-    chatSocket.onopen = () => {
-
-        setText(
-            "chatConnectionStatus",
-            "🟢 Байланыс орнатылды"
-        );
-    };
-
-    chatSocket.onmessage = event => {
-
-        try {
-
-            const message = JSON.parse(event.data);
-
-            if (message.type === "chat") {
-
-                addChatMessage(
-                    message.text,
-                    message.sender === "citizen"
-                );
-            }
-
-            if (message.type === "call_signal") {
-
-                handleCallSignal(message);
-            }
-
-        } catch (error) {
-
-            console.error("Chat қатесі:", error);
-        }
-    };
-
-    chatSocket.onclose = () => {
-
-        setText(
-            "chatConnectionStatus",
-            "🔴 Байланыс үзілді"
-        );
-    };
-
-    chatSocket.onerror = error => {
-
-        console.error("WebSocket қатесі:", error);
-    };
-}
-
-function sendCitizenMessage() {
-
-    const input =
-        document.getElementById("citizenMessageInput");
-
-    const text = input.value.trim();
-
-    if (!text) return;
-
-    if (!chatSocket ||
-        chatSocket.readyState !== WebSocket.OPEN) {
-
-        alert("Оператормен байланыс жоқ!");
-
-        return;
-    }
-
-    chatSocket.send(JSON.stringify({
-        type: "chat",
-        text: text
-    }));
-
-    addChatMessage(text, true);
-
-    input.value = "";
-}
-
-function addChatMessage(text, isMine = false) {
-
-    const container =
-        document.getElementById("citizenChatMessages");
-
-    const message =
-        document.createElement("div");
-
-    message.className =
-        "message " + (isMine ? "sent" : "received");
-
-    message.textContent = text;
-
-    container.appendChild(message);
-
-    container.scrollTop = container.scrollHeight;
-}
-
-/* ==========================================
-   AUDIO / VIDEO CALLS
-========================================== */
-
-async function startVoiceCall() {
-
-    await startCall(false);
-}
-
-async function startVideoCall() {
-
-    await startCall(true);
-}
-
-async function startCall(withVideo) {
-
-    try {
-
-        if (!chatSocket ||
-            chatSocket.readyState !== WebSocket.OPEN) {
-
-            throw new Error(
-                "Қоңырау серверімен байланыс жоқ"
-            );
-        }
-
-        localStream =
-            await navigator.mediaDevices.getUserMedia({
-                audio: true,
-                video: withVideo
-            });
-
-        const localVideo =
-            document.getElementById("localVideo");
-
-        localVideo.srcObject = localStream;
-
-        peerConnection =
-            new RTCPeerConnection(ICE_SERVERS);
-
-        localStream.getTracks().forEach(track => {
-
-            peerConnection.addTrack(
-                track,
-                localStream
-            );
-        });
-
-        peerConnection.ontrack = event => {
-
-            document.getElementById("remoteVideo")
-                .srcObject = event.streams[0];
-        };
-
-        peerConnection.onicecandidate = event => {
-
-            if (event.candidate) {
-
-                sendCallSignal({
-                    signal: "ice",
-                    candidate: event.candidate
-                });
-            }
-        };
-
-        currentCallId = crypto.randomUUID();
-
-        const offer =
-            await peerConnection.createOffer();
-
-        await peerConnection.setLocalDescription(offer);
-
-        sendCallSignal({
-            signal: "offer",
-            call_id: currentCallId,
-            sdp: offer
-        });
-
-        setText(
-            "callStatus",
-            "📞 Операторға қоңырау шалынуда..."
-        );
-
-    } catch (error) {
-
-        alert("Қоңырау қатесі: " + error.message);
-
-        endCall();
-    }
-}
-
-function sendCallSignal(data) {
-
-    if (!chatSocket ||
-        chatSocket.readyState !== WebSocket.OPEN) {
-
-        return;
-    }
-
-    chatSocket.send(JSON.stringify({
-        type: "call_signal",
-        ...data
-    }));
-}
-
-async function handleCallSignal(message) {
-
-    if (!peerConnection) return;
-
-    try {
-
-        if (message.signal === "answer") {
-
-            await peerConnection.setRemoteDescription(
-                new RTCSessionDescription(message.sdp)
-            );
-
-            setText(
-                "callStatus",
-                "🟢 Қоңырау қосылды"
-            );
-        }
-
-        if (message.signal === "ice") {
-
-            await peerConnection.addIceCandidate(
-                new RTCIceCandidate(message.candidate)
-            );
-        }
-
-        if (message.signal === "end") {
-
-            endCall(false);
-        }
-
-    } catch (error) {
-
-        console.error("WebRTC қатесі:", error);
-    }
-}
-
-function toggleMicrophone() {
-
-    if (!localStream) return;
-
-    localStream.getAudioTracks().forEach(track => {
-
-        track.enabled = !track.enabled;
-    });
-}
-
-function toggleCamera() {
-
-    if (!localStream) return;
-
-    localStream.getVideoTracks().forEach(track => {
-
-        track.enabled = !track.enabled;
-    });
-}
-
-function endCall(sendSignal = true) {
-
-    if (sendSignal && currentCallId) {
-
-        sendCallSignal({
-            signal: "end",
-            call_id: currentCallId
-        });
-    }
-
-    if (peerConnection) {
-
-        peerConnection.close();
-
-        peerConnection = null;
-    }
-
-    if (localStream) {
-
-        localStream.getTracks().forEach(track => {
-            track.stop();
-        });
-
-        localStream = null;
-    }
-
-    const localVideo =
-        document.getElementById("localVideo");
-
-    const remoteVideo =
-        document.getElementById("remoteVideo");
-
-    if (localVideo) localVideo.srcObject = null;
-    if (remoteVideo) remoteVideo.srcObject = null;
-
-    currentCallId = null;
-
-    setText(
-        "callStatus",
-        "🔴 Қоңырау аяқталды"
-    );
-}
-
-/* ==========================================
-   SERVICE RATING
-========================================== */
-
-function setRating(value) {
-
-    selectedRating = value;
-
-    const buttons =
-        document.querySelectorAll(".rating-stars button");
-
-    buttons.forEach((button, index) => {
-
-        button.style.opacity =
-            index < value ? "1" : "0.3";
-    });
-}
-
-async function submitRating() {
-
-    if (selectedRating === 0) {
-
-        alert("Алдымен баға таңдаңыз!");
-
         return;
     }
 
     const comment =
-        document.getElementById("ratingComment")
-            .value.trim();
+        document.getElementById("ratingComment")?.value || "";
 
-    try {
+    await citizenSubmitRating(citizenRatingScore, comment);
+};
 
-        await apiRequest("/ratings", {
 
-            method: "POST",
+// 8. Бет жүктелгеннен кейін статистика мен кестені жаңарту
 
-            body: JSON.stringify({
-                rating: selectedRating,
-                comment: comment
-            })
-        });
+document.addEventListener("DOMContentLoaded", () => {
+    window.citizenLoadDashboard().catch(console.error);
+    window.loadMyRequests().catch(console.error);
+});
+// Қате API сұранысын анықтау
+const originalFetch = window.fetch;
 
-        alert("⭐ Бағалауыңыз қабылданды!");
+window.fetch = async function (...args) {
+    console.log("API сұранысы:", args[0]);
+    console.trace("Сұранысты жіберген функция:");
 
-        document.getElementById("ratingComment")
-            .value = "";
-
-        selectedRating = 0;
-
-    } catch (error) {
-
-        alert("Қате: " + error.message);
-    }
-}
+    return originalFetch.apply(this, args);
+};

@@ -1,22 +1,86 @@
+
 <!DOCTYPE html>
 <html lang="kk">
-
 <head>
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>QAMQOR 2.0 | 102 Операторы</title>
 
     <link rel="stylesheet" href="css/style.css">
 
-    <link
-        rel="stylesheet"
-        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    >
-
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #091827;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+
+        .operator-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .operator-sidebar {
+            width: 260px;
+            flex-shrink: 0;
+            padding: 25px 15px;
+            background: #14283e;
+        }
+
+        .operator-logo {
+            font-size: 27px;
+            font-weight: bold;
+            color: #45b5ff;
+            margin-bottom: 12px;
+        }
+
+        .operator-profile {
+            color: #b3c8dc;
+            margin-bottom: 28px;
+        }
+
+        .operator-sidebar button {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 10px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: white;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .operator-sidebar button:hover,
+        .operator-sidebar button.active {
+            background: #087de1;
+        }
+
+        .operator-content {
+            flex: 1;
+            min-width: 0;
+            padding: 30px;
+        }
+
+        .operator-header {
+            margin-bottom: 25px;
+        }
+
+        .operator-header h1 {
+            margin-bottom: 8px;
+        }
+
+        .operator-header p {
+            color: #adc4d8;
+        }
+
         .operator-section {
             display: none;
         }
@@ -25,199 +89,137 @@
             display: block;
         }
 
-        .operator-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-        }
-
-        .operator-actions {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .operator-actions button {
-            padding: 10px 15px;
-            border-radius: 8px;
-            border: none;
-            background: #087cff;
-            color: white;
-            cursor: pointer;
-        }
-
-        .operator-actions button:hover {
-            background: #0056c7;
-        }
-
-        .emergency-card {
-            background: linear-gradient(
-                135deg,
-                #3b1020,
-                #101f36
-            );
-
-            border: 1px solid #ff455c;
-            border-radius: 14px;
-            padding: 22px;
-        }
-
-        .emergency-card h3 {
-            color: #ff7284;
-            margin-bottom: 12px;
-        }
-
-        .call-panel {
-            background: #071426;
-            border: 1px solid #28415e;
+        .operator-card {
+            background: #17334c;
+            padding: 25px;
             border-radius: 15px;
-            padding: 25px;
-            text-align: center;
+            margin: 20px 0;
         }
 
-        .call-panel video {
+        .operator-card label {
+            display: block;
+            margin: 18px 0 8px;
+            font-weight: bold;
+        }
+
+        .operator-card select,
+        .operator-card textarea,
+        .operator-card input {
+            display: block;
             width: 100%;
-            max-height: 320px;
-            background: #020914;
-            border-radius: 12px;
-            margin-top: 15px;
+            padding: 12px;
+            border: 1px solid #426783;
+            border-radius: 8px;
+            background: #0c2338;
+            color: white;
+            font: inherit;
         }
 
-        .call-buttons {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 20px;
+        .operator-card textarea {
+            resize: vertical;
         }
 
-        .call-buttons button {
-            padding: 13px 18px;
+        .primary-button {
+            padding: 13px 22px;
+            background: #0789ed;
+            color: white;
             border: none;
+            border-radius: 9px;
+            cursor: pointer;
+            margin-top: 18px;
+        }
+
+        .primary-button:hover {
+            background: #006fc9;
+        }
+
+        .operator-message {
+            margin-top: 15px;
+            min-height: 22px;
+        }
+
+        #chatMessages {
+            height: 300px;
+            overflow-y: auto;
+            padding: 15px;
+            margin: 15px 0;
+            background: #0a2034;
             border-radius: 10px;
-            color: white;
-            background: #087cff;
         }
 
-        .call-buttons .accept {
-            background: #12c784;
-            color: #031a12;
+        #chatMessages p {
+            padding: 10px;
+            margin: 8px 0;
+            border-radius: 8px;
+            background: #234762;
+            overflow-wrap: anywhere;
         }
 
-        .call-buttons .reject {
-            background: #ff455c;
-        }
-
-        .chat-layout {
+        .operator-stat-grid {
             display: grid;
-            grid-template-columns: 280px 1fr;
-            gap: 20px;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
         }
 
-        .chat-users {
-            background: #0b1e35;
-            border: 1px solid #28415e;
-            border-radius: 14px;
-            padding: 15px;
+        .operator-stat {
+            padding: 20px;
+            background: #17334c;
+            border-radius: 12px;
         }
 
-        .chat-user {
-            width: 100%;
-            text-align: left;
-            background: #142b48;
-            border: 1px solid #28415e;
-            color: white;
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 10px;
+        .operator-stat h3 {
+            font-size: 15px;
+            color: #b8cddd;
         }
 
-        .chat-user:hover,
-        .chat-user.active {
-            background: #087cff;
-        }
-
-        .incident-details {
-            background: #0b1e35;
-            border: 1px solid #28415e;
-            border-radius: 14px;
-            padding: 25px;
-        }
-
-        .incident-details p {
-            margin: 14px 0;
-            line-height: 1.7;
-        }
-
-        .incident-details strong {
-            color: #94a9c4;
-        }
-
-        .filter-row {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-bottom: 20px;
-        }
-
-        .filter-row input,
-        .filter-row select {
-            flex: 1;
-            min-width: 180px;
-        }
-
-        .status-indicator {
-            display: inline-block;
-            width: 9px;
-            height: 9px;
-            border-radius: 50%;
-            background: #12c784;
-            margin-right: 7px;
-        }
-
-        .operator-notice {
-            padding: 15px;
-            background: #102741;
-            border: 1px solid #28415e;
-            border-radius: 10px;
-            margin-bottom: 20px;
-            color: #c7dcf5;
+        .operator-stat strong {
+            font-size: 28px;
+            color: #59bdff;
         }
 
         @media (max-width: 900px) {
-            .operator-grid,
-            .chat-layout {
+            .operator-stat-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 700px) {
+            .operator-layout {
+                flex-direction: column;
+            }
+
+            .operator-sidebar {
+                width: 100%;
+            }
+
+            .operator-content {
+                padding: 15px;
+            }
+
+            .operator-stat-grid {
                 grid-template-columns: 1fr;
             }
         }
     </style>
-
 </head>
 
 <body>
 
-<div class="app-layout">
+<div class="operator-layout">
 
-    <!-- =========================
-         SIDEBAR
-    ========================== -->
+    <!-- БҮЙІРЛІК МӘЗІР -->
 
-    <aside class="sidebar">
+    <aside class="operator-sidebar">
 
-        <div class="sidebar-logo">
-            🛡️ QAMQOR <span>2.0</span>
+        <div class="operator-logo">
+            🛡️ QAMQOR 2.0
         </div>
 
-        <div style="
-            text-align:center;
-            color:#94a9c4;
-            margin-bottom:25px;
-            font-size:13px;
-        ">
-            🎧 102 Операторы
-        </div>
+        <p class="operator-profile">
+            🎧 <span id="operatorName">102 операторы</span>
+        </p>
 
-        <nav class="sidebar-menu">
+        <nav>
 
             <button
                 class="active"
@@ -230,49 +232,18 @@
                 onclick="showOperatorSection('incidents', this)"
             >
                 🚨 Жаңа шақыртулар
-
-                <span
-                    class="notification-badge"
-                    id="newCallBadge"
-                >
-                    0
-                </span>
             </button>
 
             <button
-                onclick="showOperatorSection('operatorChat', this)"
+                onclick="showOperatorSection('chat', this)"
             >
                 💬 Азаматпен байланыс
-            </button>
-
-            <button
-                onclick="showOperatorSection('operatorCalls', this)"
-            >
-                📞 Қоңыраулар
             </button>
 
             <button
                 onclick="showOperatorSection('dispatch', this)"
             >
                 🚔 Патрульге тапсырма
-            </button>
-
-            <button
-                onclick="showOperatorSection('operatorMap', this)"
-            >
-                🗺️ Оқиғалар картасы
-            </button>
-
-            <button
-                onclick="showOperatorSection('history', this)"
-            >
-                📋 Шақыртулар тарихы
-            </button>
-
-            <button
-                onclick="showOperatorSection('statistics', this)"
-            >
-                📈 Статистика
             </button>
 
             <button onclick="logout()">
@@ -283,986 +254,233 @@
 
     </aside>
 
-    <!-- =========================
-         MAIN CONTENT
-    ========================== -->
+    <!-- НЕГІЗГІ БӨЛІМ -->
 
-    <main class="main-content">
+    <main class="operator-content">
 
-        <!-- TOPBAR -->
-
-        <header class="topbar">
-
-            <div>
-
-                <strong>
-                    🚨 QAMQOR 2.0
-                </strong>
-
-                <p style="
-                    color:#94a9c4;
-                    font-size:12px;
-                    margin-top:5px;
-                ">
-                    102 жедел басқару орталығы
-                </p>
-
-            </div>
-
-            <div>
-
-                <span class="status-indicator"></span>
-
-                <span id="operatorConnectionStatus">
-                    Жүйеге қосылуда...
-                </span>
-
-                &nbsp;&nbsp; 🔔
-
-                <span id="operatorNotifications">
-                    0
-                </span>
-
-                &nbsp;&nbsp; 🎧
-
-                <span id="operatorName">
-                    Оператор
-                </span>
-
-            </div>
-
+        <header class="operator-header">
+            <h1>🚨 102 жедел басқару орталығы</h1>
+            <p>Өтініштерді қабылдау және патрульдерді басқару</p>
         </header>
 
-        <!-- =========================
-             DASHBOARD
-        ========================== -->
+        <!-- БАСҚАРУ ТАҚТАСЫ -->
 
         <section
             id="dashboard"
             class="operator-section active"
         >
 
-            <div class="page-title">
+            <h2>📊 Басқару тақтасы</h2>
 
-                <h1>📊 Басқару тақтасы</h1>
-
-                <p>
-                    Жедел шақыртулар мен полиция
-                    қызметінің ағымдағы жағдайы.
-                </p>
-
+            <div class="operator-card" id="dashboardContent">
+                Мәліметтер жүктелуде...
             </div>
 
-            <div class="stats-grid">
-
-                <div class="stat-card">
-
-                    <div class="icon">🚨</div>
-
-                    <h3>Барлық шақыртулар</h3>
-
-                    <div
-                        class="number"
-                        id="operatorTotal"
-                    >
-                        0
-                    </div>
-
-                </div>
-
-                <div class="stat-card">
-
-                    <div class="icon">🆕</div>
-
-                    <h3>Жаңа шақыртулар</h3>
-
-                    <div
-                        class="number"
-                        id="operatorNew"
-                    >
-                        0
-                    </div>
-
-                </div>
-
-                <div class="stat-card">
-
-                    <div class="icon">🚔</div>
-
-                    <h3>Орындалуда</h3>
-
-                    <div
-                        class="number"
-                        id="operatorActive"
-                    >
-                        0
-                    </div>
-
-                </div>
-
-                <div class="stat-card">
-
-                    <div class="icon">✅</div>
-
-                    <h3>Аяқталған</h3>
-
-                    <div
-                        class="number"
-                        id="operatorCompleted"
-                    >
-                        0
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="operator-grid">
-
-                <div class="card">
-
-                    <h3>
-                        🚨 Соңғы шақыртулар
-                    </h3>
-
-                    <div
-                        id="latestIncidents"
-                        style="margin-top:20px;"
-                    >
-                        Шақыртулар жүктелуде...
-                    </div>
-
-                    <button
-                        class="btn btn-primary"
-                        style="margin-top:20px;"
-                        onclick="showOperatorSection('incidents')"
-                    >
-                        Барлық шақыртулар
-                    </button>
-
-                </div>
-
-                <div class="card">
-
-                    <h3>
-                        🚔 Патрульдердің жағдайы
-                    </h3>
-
-                    <div
-                        id="patrolStatusList"
-                        style="margin-top:20px;"
-                    >
-                        Патрульдер жүктелуде...
-                    </div>
-
-                    <button
-                        class="btn btn-primary"
-                        style="margin-top:20px;"
-                        onclick="showOperatorSection('dispatch')"
-                    >
-                        Патрульдерді басқару
-                    </button>
-
-                </div>
-
-            </div>
-
-            <div
-                class="emergency-card"
-                style="margin-top:20px;"
+            <button
+                class="primary-button"
+                onclick="refreshOperatorData()"
             >
-
-                <h3>
-                    🚨 Жедел әрекет ету орталығы
-                </h3>
-
-                <p style="line-height:1.7;">
-                    Азаматтардан түскен жаңа өтініштерді
-                    қарап, қажетті патруль қызметкерлеріне
-                    тапсырма жіберіңіз.
-                </p>
-
-                <button
-                    class="btn btn-danger"
-                    style="margin-top:15px;"
-                    onclick="showOperatorSection('incidents')"
-                >
-                    Жаңа шақыртуларды қарау
-                </button>
-
-            </div>
+                🔄 Мәліметтерді жаңарту
+            </button>
 
         </section>
 
-        <!-- =========================
-             INCIDENTS
-        ========================== -->
+        <!-- ЖАҢА ШАҚЫРТУЛАР -->
 
         <section
             id="incidents"
             class="operator-section"
         >
 
-            <div class="page-title">
+            <h2>🚨 Жаңа шақыртулар</h2>
 
-                <h1>🚨 Жаңа шақыртулар</h1>
+            <p>
+                Азаматтар жіберген өтініштер осы бөлімде көрсетіледі.
+            </p>
 
-                <p>
-                    Азаматтар жіберген өтініштерді
-                    қабылдау және өңдеу.
-                </p>
-
-            </div>
-
-            <div class="card">
-
-                <div class="filter-row">
-
-                    <input
-                        type="search"
-                        id="operatorSearch"
-                        class="form-control"
-                        placeholder="🔎 Шақырту іздеу..."
-                        oninput="operatorLoadIncidents()"
-                    >
-
-                    <select
-                        id="operatorStatusFilter"
-                        class="form-control"
-                        onchange="operatorLoadIncidents()"
-                    >
-
-                        <option value="">
-                            Барлық мәртебелер
-                        </option>
-
-                        <option value="new">
-                            Жаңа
-                        </option>
-
-                        <option value="active">
-                            Орындалуда
-                        </option>
-
-                        <option value="success">
-                            Аяқталған
-                        </option>
-
-                    </select>
-
-                    <select
-                        id="operatorSort"
-                        class="form-control"
-                        onchange="operatorLoadIncidents()"
-                    >
-
-                        <option value="newest">
-                            Алдымен жаңалары
-                        </option>
-
-                        <option value="oldest">
-                            Алдымен ескілері
-                        </option>
-
-                    </select>
-
-                </div>
-
-                <div class="table-container">
-
-                    <table>
-
-                        <thead>
-
-                            <tr>
-                                <th>ID</th>
-                                <th>Оқиға</th>
-                                <th>Азамат</th>
-                                <th>Мекенжай</th>
-                                <th>Күні</th>
-                                <th>Мәртебесі</th>
-                                <th>Әрекет</th>
-                            </tr>
-
-                        </thead>
-
-                        <tbody id="operatorIncidentsTable">
-
-                            <tr>
-                                <td colspan="7">
-                                    Деректер жүктелуде...
-                                </td>
-                            </tr>
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-                <div
-                    id="operatorPagination"
-                    style="margin-top:20px;"
-                ></div>
-
-            </div>
+            <button
+                class="primary-button"
+                onclick="loadOperatorIncidents()"
+            >
+                🔄 Шақыртуларды жаңарту
+            </button>
 
             <div
-                class="incident-details"
-                id="incidentDetailsPanel"
-                style="display:none;margin-top:20px;"
+                class="operator-card"
+                id="incidentsContent"
             >
-
-                <h2>
-                    📋 Шақырту туралы ақпарат
-                </h2>
-
-                <div id="incidentDetailsContent"></div>
-
-                <div class="operator-actions">
-
-                    <button
-                        onclick="operatorAcceptIncident()"
-                    >
-                        ✅ Қабылдау
-                    </button>
-
-                    <button
-                        onclick="showOperatorSection('dispatch')"
-                    >
-                        🚔 Патруль жіберу
-                    </button>
-
-                    <button
-                        onclick="showOperatorSection('operatorChat')"
-                    >
-                        💬 Азаматқа жазу
-                    </button>
-
-                </div>
-
+                Шақыртулар жүктелуде...
             </div>
 
         </section>
 
-        <!-- =========================
-             CHAT
-        ========================== -->
+        <!-- АЗАМАТПЕН БАЙЛАНЫС -->
 
         <section
-            id="operatorChat"
+            id="chat"
             class="operator-section"
         >
 
-            <div class="page-title">
+            <h2>💬 Азаматпен байланыс</h2>
 
-                <h1>💬 Азаматпен байланыс</h1>
+            <div class="operator-card">
 
-                <p>
-                    Азаматтардың хабарламаларын қабылдау
-                    және жауап беру.
-                </p>
+                <label for="chatIncident">
+                    Өтінішті таңдаңыз
+                </label>
 
-            </div>
+                <select id="chatIncident">
+                    <option value="">
+                        Өтінішті таңдаңыз
+                    </option>
+                </select>
 
-            <div class="chat-layout">
-
-                <div class="chat-users">
-
-                    <h3 style="margin-bottom:20px;">
-                        👥 Азаматтар
-                    </h3>
-
-                    <input
-                        type="search"
-                        id="operatorChatSearch"
-                        class="form-control"
-                        placeholder="Азаматты іздеу..."
-                        style="margin-bottom:15px;"
-                        oninput="operatorFilterChats()"
-                    >
-
-                    <div id="operatorChatUsers">
-
-                        <p style="color:#94a9c4;">
-                            Чаттар жүктелуде...
-                        </p>
-
-                    </div>
-
+                <div id="chatMessages">
+                    Хабарламалар осы жерде көрсетіледі.
                 </div>
 
-                <div class="chat-container">
+                <label for="chatText">
+                    Хабарлама жазыңыз
+                </label>
 
-                    <div class="chat-header">
+                <textarea
+                    id="chatText"
+                    rows="3"
+                    placeholder="Азаматқа жауап жазыңыз..."
+                ></textarea>
 
-                        💬
+                <button
+                    class="primary-button"
+                    onclick="sendOperatorMessage()"
+                >
+                    📤 Хабарлама жіберу
+                </button>
 
-                        <span id="selectedCitizenName">
-                            Азаматты таңдаңыз
-                        </span>
-
-                        <button
-                            class="btn btn-primary"
-                            style="float:right;padding:7px 12px;"
-                            onclick="operatorOpenCall()"
-                        >
-                            📞 Қоңырау
-                        </button>
-
-                    </div>
-
-                    <div
-                        class="chat-messages"
-                        id="operatorChatMessages"
-                    ></div>
-
-                    <div class="chat-input">
-
-                        <input
-                            type="text"
-                            id="operatorMessageInput"
-                            placeholder="Хабарлама жазыңыз..."
-                        >
-
-                        <button
-                            class="btn btn-primary"
-                            onclick="operatorSendMessage()"
-                        >
-                            ➤
-                        </button>
-
-                    </div>
-
-                </div>
+                <button
+                    class="primary-button"
+                    onclick="loadOperatorMessages()"
+                >
+                    🔄 Чатты жаңарту
+                </button>
 
             </div>
 
         </section>
 
-        <!-- =========================
-             AUDIO / VIDEO CALLS
-        ========================== -->
-
-        <section
-            id="operatorCalls"
-            class="operator-section"
-        >
-
-            <div class="page-title">
-
-                <h1>📞 Аудио және бейнеқоңыраулар</h1>
-
-                <p>
-                    Азаматтармен браузер арқылы байланысу.
-                </p>
-
-            </div>
-
-            <div class="operator-grid">
-
-                <div class="call-panel">
-
-                    <h3>
-                        📞 Кіріс қоңырау
-                    </h3>
-
-                    <div style="
-                        font-size:65px;
-                        margin:25px 0;
-                    ">
-                        👤
-                    </div>
-
-                    <h2 id="incomingCallerName">
-                        Қоңырау жоқ
-                    </h2>
-
-                    <p
-                        id="operatorCallStatus"
-                        style="
-                            margin-top:12px;
-                            color:#94a9c4;
-                        "
-                    >
-                        Қоңырау күтілуде...
-                    </p>
-
-                    <div class="call-buttons">
-
-                        <button
-                            class="accept"
-                            onclick="operatorAcceptCall()"
-                        >
-                            📞 Қабылдау
-                        </button>
-
-                        <button
-                            class="reject"
-                            onclick="operatorRejectCall()"
-                        >
-                            🔴 Қабылдамау
-                        </button>
-
-                    </div>
-
-                </div>
-
-                <div class="call-panel">
-
-                    <h3>
-                        🎥 Бейнебайланыс
-                    </h3>
-
-                    <video
-                        id="operatorRemoteVideo"
-                        autoplay
-                        playsinline
-                    ></video>
-
-                    <video
-                        id="operatorLocalVideo"
-                        autoplay
-                        muted
-                        playsinline
-                        style="
-                            width:160px;
-                            max-height:120px;
-                        "
-                    ></video>
-
-                    <div class="call-buttons">
-
-                        <button
-                            onclick="operatorToggleMicrophone()"
-                        >
-                            🎤 Микрофон
-                        </button>
-
-                        <button
-                            onclick="operatorToggleCamera()"
-                        >
-                            📷 Камера
-                        </button>
-
-                        <button
-                            class="reject"
-                            onclick="operatorEndCall()"
-                        >
-                            🔴 Аяқтау
-                        </button>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div
-                class="operator-notice"
-                style="margin-top:20px;"
-            >
-                ℹ️ Бейне және аудиобайланыс үшін
-                WebRTC және WebSocket сервері қажет.
-                Қоңырауды қабылдау функцияларын
-                operator.js файлында қосамыз.
-            </div>
-
-        </section>
-
-        <!-- =========================
-             DISPATCH
-        ========================== -->
+        <!-- ПАТРУЛЬГЕ ТАПСЫРМА -->
 
         <section
             id="dispatch"
             class="operator-section"
         >
 
-            <div class="page-title">
+            <h2>🚔 Патрульге тапсырма беру</h2>
 
-                <h1>🚔 Патрульге тапсырма беру</h1>
+            <p>
+                Өтінішті таңдап, Қазақстан облысын,
+                қаласын және бос патрульді көрсетіңіз.
+            </p>
 
-                <p>
-                    Оқиға бойынша патруль қызметкерлерін
-                    тағайындау.
-                </p>
+            <div class="operator-card">
 
-            </div>
+                <h3>📋 Жаңа тапсырма</h3>
 
-            <div class="operator-grid">
+                <label for="incidentSelect">
+                    Шақыртуды таңдаңыз
+                </label>
 
-                <div class="card">
+                <select id="incidentSelect">
+                    <option value="">
+                        Шақыртуды таңдаңыз
+                    </option>
+                </select>
 
-                    <h3>
-                        📋 Жаңа тапсырма
-                    </h3>
+                <label for="regionSelect">
+                    Облысты таңдаңыз
+                </label>
 
-                    <form
-                        id="dispatchForm"
-                        style="margin-top:20px;"
-                    >
+                <select id="regionSelect">
+                    <option value="">
+                        Облысты таңдаңыз
+                    </option>
+                </select>
 
-                        <div class="form-group">
+                <label for="citySelect">
+                    Қаланы таңдаңыз
+                </label>
 
-                            <label>
-                                Шақыртуды таңдаңыз
-                            </label>
+                <select id="citySelect" disabled>
+                    <option value="">
+                        Алдымен облысты таңдаңыз
+                    </option>
+                </select>
 
-                            <select
-                                id="dispatchIncident"
-                                class="form-control"
-                                required
-                            >
-                                <option value="">
-                                    Шақыртуды таңдаңыз
-                                </option>
-                            </select>
+                <label for="patrolSelect">
+                    Патрульді таңдаңыз
+                </label>
 
-                        </div>
+                <select id="patrolSelect" disabled>
+                    <option value="">
+                        Алдымен қаланы таңдаңыз
+                    </option>
+                </select>
 
-                        <div class="form-group">
+                <label for="prioritySelect">
+                    Басымдық деңгейі
+                </label>
 
-                            <label>
-                                Патрульді таңдаңыз
-                            </label>
+                <select id="prioritySelect">
+                    <option value="normal">
+                        🟢 Қалыпты
+                    </option>
 
-                            <select
-                                id="dispatchPatrol"
-                                class="form-control"
-                                required
-                            >
-                                <option value="">
-                                    Патрульді таңдаңыз
-                                </option>
-                            </select>
+                    <option value="high">
+                        🟠 Жоғары
+                    </option>
 
-                        </div>
+                    <option value="critical">
+                        🔴 Шұғыл
+                    </option>
+                </select>
 
-                        <div class="form-group">
+                <label for="taskDescription">
+                    Тапсырма сипаттамасы
+                </label>
 
-                            <label>
-                                Басымдық деңгейі
-                            </label>
+                <textarea
+                    id="taskDescription"
+                    rows="5"
+                    placeholder="Патрульге тапсырманы толық жазыңыз..."
+                ></textarea>
 
-                            <select
-                                id="dispatchPriority"
-                                class="form-control"
-                            >
-
-                                <option value="normal">
-                                    🟢 Қалыпты
-                                </option>
-
-                                <option value="high">
-                                    🟠 Жоғары
-                                </option>
-
-                                <option value="critical">
-                                    🔴 Өте шұғыл
-                                </option>
-
-                            </select>
-
-                        </div>
-
-                        <div class="form-group">
-
-                            <label>
-                                Тапсырма сипаттамасы
-                            </label>
-
-                            <textarea
-                                id="dispatchDescription"
-                                class="form-control"
-                                placeholder="Патрульге тапсырма..."
-                                required
-                            ></textarea>
-
-                        </div>
-
-                        <button
-                            type="submit"
-                            class="primary-btn"
-                        >
-                            🚔 Тапсырманы жіберу
-                        </button>
-
-                    </form>
-
-                </div>
-
-                <div class="card">
-
-                    <h3>
-                        🚔 Қолжетімді патрульдер
-                    </h3>
-
-                    <div
-                        id="availablePatrols"
-                        style="margin-top:20px;"
-                    >
-                        Патрульдер жүктелуде...
-                    </div>
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- =========================
-             MAP
-        ========================== -->
-
-        <section
-            id="operatorMap"
-            class="operator-section"
-        >
-
-            <div class="page-title">
-
-                <h1>🗺️ Оқиғалар картасы</h1>
-
-                <p>
-                    Қазақстан аумағындағы тіркелген
-                    оқиғаларды картадан бақылау.
-                </p>
-
-            </div>
-
-            <div class="card">
-
-                <div
-                    id="operatorLeafletMap"
-                    class="map-container"
-                    style="height:550px;"
-                ></div>
-
-                <div
-                    class="operator-actions"
-                    style="margin-top:20px;"
+                <button
+                    class="primary-button"
+                    onclick="sendPatrolTask()"
                 >
+                    🚔 Тапсырманы жіберу
+                </button>
 
-                    <button
-                        onclick="operatorRefreshMap()"
-                    >
-                        🔄 Картаны жаңарту
-                    </button>
-
-                    <button
-                        onclick="operatorShowPatrolsOnMap()"
-                    >
-                        🚔 Патрульдерді көрсету
-                    </button>
-
-                </div>
+                <p
+                    id="dispatchMessage"
+                    class="operator-message"
+                ></p>
 
             </div>
 
-        </section>
+            <div class="operator-card">
 
-        <!-- =========================
-             HISTORY
-        ========================== -->
+                <h3>🚔 Қолжетімді патрульдер</h3>
 
-        <section
-            id="history"
-            class="operator-section"
-        >
-
-            <div class="page-title">
-
-                <h1>📋 Шақыртулар тарихы</h1>
-
-                <p>
-                    Бұрын тіркелген және өңделген
-                    шақыртулар.
-                </p>
-
-            </div>
-
-            <div class="card">
-
-                <div class="filter-row">
-
-                    <input
-                        type="search"
-                        id="historySearch"
-                        class="form-control"
-                        placeholder="🔎 Тарихтан іздеу..."
-                        oninput="operatorLoadHistory()"
-                    >
-
-                    <select
-                        id="historyStatus"
-                        class="form-control"
-                        onchange="operatorLoadHistory()"
-                    >
-
-                        <option value="">
-                            Барлық мәртебелер
-                        </option>
-
-                        <option value="new">
-                            Жаңа
-                        </option>
-
-                        <option value="active">
-                            Орындалуда
-                        </option>
-
-                        <option value="success">
-                            Аяқталған
-                        </option>
-
-                    </select>
-
+                <div id="availablePatrols">
+                    Алдымен облыс пен қаланы таңдаңыз.
                 </div>
 
-                <div class="table-container">
-
-                    <table>
-
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Оқиға</th>
-                                <th>Мекенжай</th>
-                                <th>Күні</th>
-                                <th>Мәртебесі</th>
-                            </tr>
-                        </thead>
-
-                        <tbody id="operatorHistoryTable">
-
-                            <tr>
-                                <td colspan="5">
-                                    Тарих жүктелуде...
-                                </td>
-                            </tr>
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- =========================
-             STATISTICS
-        ========================== -->
-
-        <section
-            id="statistics"
-            class="operator-section"
-        >
-
-            <div class="page-title">
-
-                <h1>📈 Жүйе статистикасы</h1>
-
-                <p>
-                    Шақыртулар мен патрульдердің
-                    жұмыс нәтижелері.
-                </p>
-
-            </div>
-
-            <div class="stats-grid">
-
-                <div class="stat-card">
-
-                    <div class="icon">📋</div>
-
-                    <h3>Барлық өтініштер</h3>
-
-                    <div
-                        class="number"
-                        id="statsTotal"
-                    >
-                        0
-                    </div>
-
-                </div>
-
-                <div class="stat-card">
-
-                    <div class="icon">🚨</div>
-
-                    <h3>Жаңа</h3>
-
-                    <div
-                        class="number"
-                        id="statsNew"
-                    >
-                        0
-                    </div>
-
-                </div>
-
-                <div class="stat-card">
-
-                    <div class="icon">🚔</div>
-
-                    <h3>Орындалуда</h3>
-
-                    <div
-                        class="number"
-                        id="statsActive"
-                    >
-                        0
-                    </div>
-
-                </div>
-
-                <div class="stat-card">
-
-                    <div class="icon">✅</div>
-
-                    <h3>Аяқталған</h3>
-
-                    <div
-                        class="number"
-                        id="statsCompleted"
-                    >
-                        0
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="operator-grid">
-
-                <div class="card">
-
-                    <h3>
-                        📊 Шақыртулар статистикасы
-                    </h3>
-
-                    <canvas
-                        id="incidentChart"
-                        style="margin-top:20px;"
-                    ></canvas>
-
-                </div>
-
-                <div class="card">
-
-                    <h3>
-                        📈 Оқиға түрлері
-                    </h3>
-
-                    <canvas
-                        id="incidentTypesChart"
-                        style="margin-top:20px;"
-                    ></canvas>
-
-                </div>
+                <button
+                    class="primary-button"
+                    onclick="loadOperatorPatrols()"
+                >
+                    🔄 Патрульдерді жаңарту
+                </button>
 
             </div>
 
@@ -1272,17 +490,54 @@
 
 </div>
 
-<!-- =========================
-     JAVASCRIPT
-========================== -->
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- JAVASCRIPT -->
 
 <script src="js/auth.js"></script>
-
 <script src="js/operator.js"></script>
+
+<script>
+    function showOperatorSection(sectionId, button = null) {
+
+        document.querySelectorAll(".operator-section")
+            .forEach(section => {
+                section.classList.remove("active");
+                section.style.display = "none";
+            });
+
+        const selectedSection =
+            document.getElementById(sectionId);
+
+        if (!selectedSection) return;
+
+        selectedSection.classList.add("active");
+        selectedSection.style.display = "block";
+
+        document.querySelectorAll(".operator-sidebar button")
+            .forEach(btn => {
+                btn.classList.remove("active");
+            });
+
+        if (button) {
+            button.classList.add("active");
+        }
+
+        if (sectionId === "dashboard") {
+            loadOperatorDashboard();
+        }
+
+        if (sectionId === "incidents") {
+            loadOperatorIncidents();
+        }
+
+        if (sectionId === "dispatch") {
+            loadOperatorPatrols();
+        }
+
+        if (sectionId === "chat") {
+            loadOperatorMessages();
+        }
+    }
+</script>
 
 </body>
 </html>

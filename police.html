@@ -1,13 +1,9 @@
+
 <!DOCTYPE html>
 <html lang="kk">
-
 <head>
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>QAMQOR 2.0 | Патруль қызметкері</title>
 
@@ -18,10 +14,67 @@
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     >
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
     <style>
-        /* =====================================
-           POLICE PANEL
-        ===================================== */
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #091827;
+            color: #fff;
+            font-family: Arial, sans-serif;
+        }
+
+        .police-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .police-sidebar {
+            width: 260px;
+            flex-shrink: 0;
+            padding: 25px 15px;
+            background: #142b42;
+        }
+
+        .police-logo {
+            font-size: 27px;
+            font-weight: bold;
+            color: #4db8ff;
+            margin-bottom: 12px;
+        }
+
+        .police-profile {
+            color: #b8cde0;
+            margin-bottom: 25px;
+        }
+
+        .police-sidebar button {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            margin-bottom: 9px;
+            border: 0;
+            border-radius: 9px;
+            background: transparent;
+            color: white;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .police-sidebar button:hover,
+        .police-sidebar button.active {
+            background: #087fe0;
+        }
+
+        .police-main {
+            flex: 1;
+            min-width: 0;
+            padding: 30px;
+        }
 
         .police-section {
             display: none;
@@ -31,300 +84,204 @@
             display: block;
         }
 
-        .police-grid {
+        .page-title {
+            margin-bottom: 24px;
+        }
+
+        .page-title p {
+            color: #aec7dc;
+        }
+
+        .police-card {
+            padding: 22px;
+            margin: 18px 0;
+            background: #17344e;
+            border-radius: 14px;
+        }
+
+        .police-stats {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 20px;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
         }
 
-        .police-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 20px;
+        .stat-card {
+            background: #17344e;
+            padding: 20px;
+            border-radius: 12px;
         }
 
-        .police-actions button {
-            padding: 12px 18px;
+        .stat-card h3 {
+            color: #b9d1e3;
+            font-size: 15px;
+        }
+
+        .stat-card strong {
+            color: #55bfff;
+            font-size: 30px;
+        }
+
+        .police-btn {
+            padding: 12px 17px;
+            margin: 5px;
             border: none;
-            border-radius: 10px;
-            background: #087cff;
+            border-radius: 9px;
+            background: #315572;
             color: white;
             cursor: pointer;
-            font-weight: 600;
         }
 
-        .police-actions button:hover {
-            opacity: 0.9;
+        .police-btn.primary {
+            background: #0789eb;
         }
 
-        .police-actions .success {
-            background: #12c784;
-            color: #061426;
+        .police-btn.danger {
+            background: #d04454;
         }
 
-        .police-actions .warning {
-            background: #ffb020;
-            color: #061426;
+        .police-btn:hover {
+            filter: brightness(1.12);
         }
 
-        .police-actions .danger {
-            background: #ff455c;
-        }
-
-        .police-status {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 14px 18px;
-            border-radius: 10px;
-            background: #102741;
-            border: 1px solid #28415e;
-            margin-bottom: 20px;
-        }
-
-        .police-status-dot {
-            width: 11px;
-            height: 11px;
-            border-radius: 50%;
-            background: #12c784;
-            flex-shrink: 0;
-        }
-
-        .police-task-card {
-            padding: 20px;
-            border-radius: 14px;
-            background: #102741;
-            border: 1px solid #28415e;
-            margin-bottom: 15px;
-        }
-
-        .police-task-card h3 {
-            margin-bottom: 12px;
-            color: white;
-        }
-
-        .police-task-card p {
-            margin: 8px 0;
-            color: #b9cce4;
-            line-height: 1.6;
-        }
-
-        .police-task-card strong {
-            color: white;
-        }
-
-        .police-task-card.urgent {
-            border-left: 5px solid #ff455c;
-        }
-
-        .police-task-card.normal {
-            border-left: 5px solid #12c784;
-        }
-
-        .police-task-card.high {
-            border-left: 5px solid #ffb020;
-        }
-
-        .police-map {
+        .police-input {
             width: 100%;
-            height: 480px;
-            border-radius: 14px;
-            overflow: hidden;
-            background: #102741;
+            padding: 13px;
+            background: #0a2338;
+            color: white;
+            border: 1px solid #456780;
+            border-radius: 9px;
+            font: inherit;
         }
 
-        .police-location-info {
-            padding: 18px;
-            border-radius: 12px;
-            background: #102741;
-            margin-top: 20px;
-            border: 1px solid #28415e;
-        }
-
-        .police-location-info p {
-            margin: 10px 0;
-            color: #b9cce4;
-        }
-
-        .police-chat-layout {
-            display: grid;
-            grid-template-columns: 260px minmax(0, 1fr);
-            gap: 20px;
-        }
-
-        .police-contact-card {
-            background: #0b1e35;
-            border: 1px solid #28415e;
-            border-radius: 14px;
-            padding: 20px;
-        }
-
-        .police-contact-card h3 {
-            margin-bottom: 15px;
-        }
-
-        .police-contact-card p {
-            color: #94a9c4;
-            line-height: 1.6;
-            margin-bottom: 15px;
-        }
-
-        .police-notice {
-            padding: 15px 18px;
-            background: #102741;
-            border: 1px solid #28415e;
-            border-radius: 10px;
-            color: #c7dcf5;
-            line-height: 1.7;
-            margin-bottom: 20px;
-        }
-
-        .police-filter-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-bottom: 20px;
-        }
-
-        .police-filter-row input,
-        .police-filter-row select {
-            flex: 1;
-            min-width: 180px;
-        }
-
-        .police-profile-row {
-            display: flex;
-            justify-content: space-between;
-            gap: 15px;
-            padding: 15px 0;
-            border-bottom: 1px solid #28415e;
-        }
-
-        .police-profile-row span:first-child {
-            color: #94a9c4;
-        }
-
-        .police-profile-row span:last-child {
-            font-weight: 600;
-            text-align: right;
-        }
-
-        .police-call-panel {
-            text-align: center;
-            padding: 30px;
-            background: #0b1e35;
-            border: 1px solid #28415e;
-            border-radius: 15px;
-        }
-
-        .police-call-panel video {
+        #policeMap,
+        #policeTaskMap {
+            height: 440px;
             width: 100%;
-            max-height: 330px;
-            background: #020914;
-            border-radius: 12px;
+            border-radius: 13px;
             margin-top: 15px;
         }
 
-        .police-call-panel .local-video {
-            width: 160px;
-            max-height: 120px;
+        #policeChatMessages {
+            height: 330px;
+            overflow-y: auto;
+            padding: 15px;
+            background: #0b2439;
+            border-radius: 12px;
+            margin: 15px 0;
         }
 
-        .police-empty {
-            padding: 30px;
-            text-align: center;
-            color: #94a9c4;
+        #policeChatMessages .message {
+            width: fit-content;
+            max-width: 80%;
+            margin: 9px 0;
+            padding: 12px;
+            border-radius: 10px;
+            overflow-wrap: anywhere;
+        }
+
+        #policeChatMessages .sent {
+            background: #087bd7;
+            margin-left: auto;
+        }
+
+        #policeChatMessages .received {
+            background: #34546d;
+        }
+
+        .chat-input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .video-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .video-row video {
+            width: min(100%, 300px);
+            height: 200px;
+            background: #050c14;
+            border-radius: 12px;
+            object-fit: cover;
+        }
+
+        #policeTasksList > * {
+            margin-bottom: 12px;
         }
 
         @media (max-width: 950px) {
-            .police-grid,
-            .police-chat-layout {
-                grid-template-columns: 1fr;
+            .police-stats {
+                grid-template-columns: repeat(2, 1fr);
             }
         }
 
-        @media (max-width: 600px) {
-            .police-map {
-                height: 350px;
+        @media (max-width: 700px) {
+            .police-layout {
+                flex-direction: column;
             }
 
-            .police-profile-row {
+            .police-sidebar {
+                width: 100%;
+            }
+
+            .police-main {
+                padding: 15px;
+            }
+
+            .police-stats {
+                grid-template-columns: 1fr;
+            }
+
+            .chat-input-row {
                 flex-direction: column;
-                gap: 5px;
             }
         }
     </style>
-
 </head>
 
 <body>
 
-<div class="app-layout">
+<div class="police-layout">
 
-    <!-- =====================================
-         SIDEBAR
-    ====================================== -->
+    <!-- БҮЙІРЛІК МӘЗІР -->
 
-    <aside class="sidebar">
+    <aside class="police-sidebar">
 
-        <div class="sidebar-logo">
-            🛡️ QAMQOR <span>2.0</span>
+        <div class="police-logo">
+            🛡️ QAMQOR 2.0
         </div>
 
-        <div style="
-            text-align:center;
-            color:#94a9c4;
-            margin-bottom:25px;
-            font-size:13px;
-        ">
-            🚔 Патруль қызметкері
-        </div>
+        <p class="police-profile">
+            🚔 <span id="policeName">Патруль қызметкері</span>
+        </p>
 
-        <nav class="sidebar-menu">
+        <nav>
 
             <button
                 class="active"
-                onclick="showPoliceSection('dashboard', this)"
+                onclick="showPoliceSection('policeDashboard', this)"
             >
-                🏠 Басқару тақтасы
+                📊 Басқару тақтасы
             </button>
 
             <button
-                onclick="showPoliceSection('tasks', this)"
+                onclick="showPoliceSection('policeTasks', this)"
             >
-                📋 Менің тапсырмаларым
-
-                <span
-                    class="notification-badge"
-                    id="policeNewTaskBadge"
-                >
-                    0
-                </span>
-            </button>
-
-            <button
-                onclick="showPoliceSection('activeTask', this)"
-            >
-                🚨 Белсенді тапсырма
+                🚨 Менің тапсырмаларым
             </button>
 
             <button
                 onclick="showPoliceSection('policeMapSection', this)"
             >
-                🗺️ Оқиғалар картасы
-            </button>
-
-            <button
-                onclick="showPoliceSection('location', this)"
-            >
-                📍 Геолокация
+                🗺️ Карта
             </button>
 
             <button
                 onclick="showPoliceSection('policeChat', this)"
             >
-                💬 Оператормен чат
+                💬 102 операторымен чат
             </button>
 
             <button
@@ -334,13 +291,7 @@
             </button>
 
             <button
-                onclick="showPoliceSection('history', this)"
-            >
-                📚 Тапсырмалар тарихы
-            </button>
-
-            <button
-                onclick="showPoliceSection('profile', this)"
+                onclick="showPoliceSection('policeProfile', this)"
             >
                 👤 Менің профилім
             </button>
@@ -353,459 +304,111 @@
 
     </aside>
 
-    <!-- =====================================
-         MAIN CONTENT
-    ====================================== -->
+    <!-- НЕГІЗГІ КОНТЕНТ -->
 
-    <main class="main-content">
+    <main class="police-main">
 
-        <!-- TOPBAR -->
-
-        <header class="topbar">
-
-            <div>
-
-                <strong>
-                    🚔 QAMQOR 2.0
-                </strong>
-
-                <p style="
-                    color:#94a9c4;
-                    font-size:12px;
-                    margin-top:5px;
-                ">
-                    Патрульдік қызмет жүйесі
-                </p>
-
-            </div>
-
-            <div>
-
-                <span id="policeConnectionStatus">
-                    🔴 Қосылуда...
-                </span>
-
-                &nbsp;&nbsp; 🔔
-
-                <span id="policeNotifications">
-                    0
-                </span>
-
-                &nbsp;&nbsp; 👮
-
-                <span id="policeName">
-                    Қызметкер
-                </span>
-
-            </div>
-
-        </header>
-
-        <!-- =====================================
-             DASHBOARD
-        ====================================== -->
+        <!-- БАСҚАРУ ТАҚТАСЫ -->
 
         <section
-            id="dashboard"
+            id="policeDashboard"
             class="police-section active"
         >
 
             <div class="page-title">
-
-                <h1>🚔 Патрульдің басқару тақтасы</h1>
-
-                <p>
-                    Жүктелген тапсырмалар мен
-                    патрульдік қызметтің жағдайы.
-                </p>
-
+                <h1>🚔 Патруль басқару тақтасы</h1>
+                <p>Тапсырмалар мен қызмет жағдайы</p>
             </div>
 
-            <div class="police-status">
-
-                <span class="police-status-dot"></span>
-
-                <span>
-                    Қызмет мәртебесі:
-                    <strong id="policeDutyStatus">
-                        Анықталуда...
-                    </strong>
-                </span>
-
-            </div>
-
-            <div class="stats-grid">
+            <div class="police-stats">
 
                 <div class="stat-card">
-
-                    <div class="icon">📋</div>
-
                     <h3>Барлық тапсырмалар</h3>
-
-                    <div
-                        class="number"
-                        id="policeTotalTasks"
-                    >
-                        0
-                    </div>
-
+                    <strong id="policeTotalTasks">0</strong>
                 </div>
 
                 <div class="stat-card">
-
-                    <div class="icon">🆕</div>
-
                     <h3>Жаңа тапсырмалар</h3>
-
-                    <div
-                        class="number"
-                        id="policeNewTasks"
-                    >
-                        0
-                    </div>
-
+                    <strong id="policeNewTasks">0</strong>
                 </div>
 
                 <div class="stat-card">
-
-                    <div class="icon">🚨</div>
-
                     <h3>Орындалуда</h3>
-
-                    <div
-                        class="number"
-                        id="policeActiveTasks"
-                    >
-                        0
-                    </div>
-
+                    <strong id="policeActiveTasks">0</strong>
                 </div>
 
                 <div class="stat-card">
-
-                    <div class="icon">✅</div>
-
-                    <h3>Орындалған</h3>
-
-                    <div
-                        class="number"
-                        id="policeCompletedTasks"
-                    >
-                        0
-                    </div>
-
+                    <h3>Аяқталған</h3>
+                    <strong id="policeCompletedTasks">0</strong>
                 </div>
 
             </div>
 
-            <div class="police-grid">
+            <div class="police-card">
 
-                <div class="card">
-
-                    <h3>🚨 Соңғы тапсырмалар</h3>
-
-                    <div
-                        id="policeLatestTasks"
-                        style="margin-top:20px;"
-                    >
-                        Тапсырмалар жүктелуде...
-                    </div>
-
-                    <button
-                        class="btn btn-primary"
-                        style="margin-top:20px;"
-                        onclick="showPoliceSection('tasks')"
-                    >
-                        Барлық тапсырмалар
-                    </button>
-
-                </div>
-
-                <div class="card">
-
-                    <h3>📍 Менің орналасқан жерім</h3>
-
-                    <p style="
-                        margin-top:15px;
-                        color:#94a9c4;
-                        line-height:1.7;
-                    ">
-                        Геолокацияны қосып,
-                        орналасқан жеріңізді картадан
-                        көре аласыз.
-                    </p>
-
-                    <div class="police-actions">
-
-                        <button onclick="policeGetLocation()">
-                            📍 Орналасқан жерді анықтау
-                        </button>
-
-                        <button
-                            onclick="showPoliceSection('policeMapSection')"
-                        >
-                            🗺️ Картаны ашу
-                        </button>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div
-                class="police-notice"
-                style="margin-top:20px;"
-            >
-                ℹ️ Жаңа тапсырма түскен кезде
-                ол «Менің тапсырмаларым» бөлімінде
-                көрсетіледі. Тапсырманы қабылдап,
-                орындау мәртебесін жаңарта аласыз.
-            </div>
-
-        </section>
-
-        <!-- =====================================
-             TASKS
-        ====================================== -->
-
-        <section
-            id="tasks"
-            class="police-section"
-        >
-
-            <div class="page-title">
-
-                <h1>📋 Менің тапсырмаларым</h1>
+                <h2>📋 Қызмет ақпараты</h2>
 
                 <p>
-                    102 операторы жіберген тапсырмалар.
+                    Оператор жіберген тапсырмалар
+                    «Менің тапсырмаларым» бөлімінде көрсетіледі.
                 </p>
-
-            </div>
-
-            <div class="card">
-
-                <div class="police-filter-row">
-
-                    <input
-                        type="search"
-                        id="policeTaskSearch"
-                        class="form-control"
-                        placeholder="🔎 Тапсырманы іздеу..."
-                        oninput="policeLoadTasks()"
-                    >
-
-                    <select
-                        id="policeTaskStatusFilter"
-                        class="form-control"
-                        onchange="policeLoadTasks()"
-                    >
-
-                        <option value="">
-                            Барлық мәртебелер
-                        </option>
-
-                        <option value="new">
-                            🆕 Жаңа
-                        </option>
-
-                        <option value="active">
-                            🚨 Орындалуда
-                        </option>
-
-                        <option value="success">
-                            ✅ Орындалған
-                        </option>
-
-                    </select>
-
-                    <select
-                        id="policeTaskPriorityFilter"
-                        class="form-control"
-                        onchange="policeLoadTasks()"
-                    >
-
-                        <option value="">
-                            Барлық басымдықтар
-                        </option>
-
-                        <option value="normal">
-                            Қалыпты
-                        </option>
-
-                        <option value="high">
-                            Жоғары
-                        </option>
-
-                        <option value="critical">
-                            Өте шұғыл
-                        </option>
-
-                    </select>
-
-                </div>
-
-                <div id="policeTasksList">
-
-                    <div class="police-empty">
-                        Тапсырмалар жүктелуде...
-                    </div>
-
-                </div>
-
-                <div
-                    id="policeTaskPagination"
-                    style="margin-top:20px;"
-                ></div>
-
-            </div>
-
-        </section>
-
-        <!-- =====================================
-             ACTIVE TASK
-        ====================================== -->
-
-        <section
-            id="activeTask"
-            class="police-section"
-        >
-
-            <div class="page-title">
-
-                <h1>🚨 Белсенді тапсырма</h1>
-
-                <p>
-                    Таңдалған оқиға бойынша толық ақпарат.
-                </p>
-
-            </div>
-
-            <div class="police-grid">
-
-                <div class="card">
-
-                    <h3>📋 Оқиға мәліметтері</h3>
-
-                    <div
-                        id="policeActiveTaskDetails"
-                        style="margin-top:20px;"
-                    >
-                        Тапсырма таңдалмаған.
-                    </div>
-
-                    <div class="police-actions">
-
-                        <button
-                            class="success"
-                            onclick="policeAcceptTask()"
-                        >
-                            ✅ Қабылдау
-                        </button>
-
-                        <button
-                            class="warning"
-                            onclick="policeStartTask()"
-                        >
-                            🚔 Орындауды бастау
-                        </button>
-
-                        <button
-                            class="success"
-                            onclick="policeCompleteTask()"
-                        >
-                            ✔️ Аяқтау
-                        </button>
-
-                    </div>
-
-                </div>
-
-                <div class="card">
-
-                    <h3>📍 Оқиға орны</h3>
-
-                    <div
-                        id="policeTaskMap"
-                        class="police-map"
-                        style="height:320px;margin-top:20px;"
-                    ></div>
-
-                    <div class="police-actions">
-
-                        <button
-                            onclick="policeShowTaskLocation()"
-                        >
-                            📍 Оқиға орнын көрсету
-                        </button>
-
-                        <button
-                            onclick="policeOpenNavigation()"
-                        >
-                            🧭 Маршрут ашу
-                        </button>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div
-                class="card"
-                style="margin-top:20px;"
-            >
-
-                <h3>📝 Орындалу туралы есеп</h3>
-
-                <div
-                    class="form-group"
-                    style="margin-top:20px;"
-                >
-
-                    <label>
-                        Орындалған жұмыс сипаттамасы
-                    </label>
-
-                    <textarea
-                        id="policeTaskReport"
-                        class="form-control"
-                        placeholder="Оқиға орнында орындалған әрекеттер..."
-                    ></textarea>
-
-                </div>
-
-                <div class="form-group">
-
-                    <label>
-                        📎 Фото немесе видео тіркеу
-                    </label>
-
-                    <input
-                        type="file"
-                        id="policeReportFiles"
-                        class="form-control"
-                        accept="image/*,video/*"
-                        multiple
-                    >
-
-                </div>
 
                 <button
-                    class="btn btn-primary"
-                    onclick="policeSubmitTaskReport()"
+                    class="police-btn primary"
+                    onclick="policeLoadDashboard()"
                 >
-                    📤 Есепті жіберу
+                    🔄 Жаңарту
                 </button>
 
             </div>
 
         </section>
 
-        <!-- =====================================
-             MAP
-        ====================================== -->
+        <!-- ТАПСЫРМАЛАР -->
+
+        <section
+            id="policeTasks"
+            class="police-section"
+        >
+
+            <div class="page-title">
+                <h1>🚨 Менің тапсырмаларым</h1>
+                <p>102 операторы жіберген шақыртулар</p>
+            </div>
+
+            <div class="police-card">
+
+                <button
+                    class="police-btn primary"
+                    onclick="policeLoadTasks()"
+                >
+                    🔄 Тапсырмаларды жаңарту
+                </button>
+
+                <div id="policeTasksList">
+                    Тапсырмалар жүктелуде...
+                </div>
+
+            </div>
+
+            <div
+                class="police-card"
+                id="policeTaskDetails"
+            >
+                Тапсырманы таңдаңыз.
+            </div>
+
+            <div class="police-card">
+
+                <h3>📍 Тапсырманың картадағы орны</h3>
+
+                <div id="policeTaskMap"></div>
+
+            </div>
+
+        </section>
+
+        <!-- КАРТА -->
 
         <section
             id="policeMapSection"
@@ -813,159 +416,53 @@
         >
 
             <div class="page-title">
-
-                <h1>🗺️ Патруль картасы</h1>
-
-                <p>
-                    Тапсырмалар мен оқиға орындарын
-                    картадан бақылау.
-                </p>
-
+                <h1>🗺️ Қазақстан картасы</h1>
+                <p>Патрульдің орналасқан жері</p>
             </div>
 
-            <div class="card">
+            <div class="police-card">
 
-                <div
-                    id="policeLeafletMap"
-                    class="police-map"
-                ></div>
+                <button
+                    class="police-btn primary"
+                    onclick="policeGetMyLocation()"
+                >
+                    📍 Менің орналасқан жерім
+                </button>
 
-                <div class="police-actions">
+                <button
+                    class="police-btn"
+                    onclick="policeStartLocationTracking()"
+                >
+                    ▶️ Геолокацияны бақылау
+                </button>
 
-                    <button onclick="policeRefreshMap()">
-                        🔄 Картаны жаңарту
-                    </button>
+                <button
+                    class="police-btn danger"
+                    onclick="policeStopLocationTracking()"
+                >
+                    ⏹️ Бақылауды тоқтату
+                </button>
 
-                    <button onclick="policeGetLocation()">
-                        📍 Менің орналасқан жерім
-                    </button>
+                <button
+                    class="police-btn"
+                    onclick="policeRefreshMap()"
+                >
+                    🔄 Картаны жаңарту
+                </button>
 
-                    <button onclick="policeShowAllTasksOnMap()">
-                        🚨 Барлық тапсырмалар
-                    </button>
+                <p id="policeLocationStatus">
+                    Орналасқан жер анықталмаған
+                </p>
 
-                </div>
+                <p id="policeCoordinates">—</p>
+
+                <div id="policeMap"></div>
 
             </div>
 
         </section>
 
-        <!-- =====================================
-             LOCATION
-        ====================================== -->
-
-        <section
-            id="location"
-            class="police-section"
-        >
-
-            <div class="page-title">
-
-                <h1>📍 Геолокация</h1>
-
-                <p>
-                    Патрульдің орналасқан жерін анықтау.
-                </p>
-
-            </div>
-
-            <div class="police-grid">
-
-                <div class="card">
-
-                    <h3>📡 Орналасқан жер</h3>
-
-                    <div class="police-location-info">
-
-                        <p>
-                            Ендік:
-                            <strong id="policeLatitude">
-                                —
-                            </strong>
-                        </p>
-
-                        <p>
-                            Бойлық:
-                            <strong id="policeLongitude">
-                                —
-                            </strong>
-                        </p>
-
-                        <p>
-                            Дәлдік:
-                            <strong id="policeLocationAccuracy">
-                                —
-                            </strong>
-                        </p>
-
-                        <p>
-                            Жаңартылған уақыт:
-                            <strong id="policeLocationTime">
-                                —
-                            </strong>
-                        </p>
-
-                    </div>
-
-                    <div class="police-actions">
-
-                        <button onclick="policeGetLocation()">
-                            📍 Орналасқан жерді анықтау
-                        </button>
-
-                        <button
-                            class="success"
-                            onclick="policeStartLocationSharing()"
-                        >
-                            ▶️ Бөлісуді бастау
-                        </button>
-
-                        <button
-                            class="danger"
-                            onclick="policeStopLocationSharing()"
-                        >
-                            ⏹️ Тоқтату
-                        </button>
-
-                    </div>
-
-                </div>
-
-                <div class="card">
-
-                    <h3>🛡️ Геолокация мәртебесі</h3>
-
-                    <div
-                        class="police-location-info"
-                    >
-
-                        <p id="policeSharingStatus">
-                            Геолокациямен бөлісу өшірулі.
-                        </p>
-
-                    </div>
-
-                    <div
-                        class="police-notice"
-                        style="margin-top:20px;"
-                    >
-                        Орналасқан жеріңізді анықтау
-                        үшін браузерден геолокацияға
-                        рұқсат беру қажет.
-
-                        Бөлісуді кез келген уақытта
-                        тоқтата аласыз.
-                    </div>
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- =====================================
-             CHAT
-        ====================================== -->
+        <!-- ОПЕРАТОРМЕН ЧАТ -->
 
         <section
             id="policeChat"
@@ -973,80 +470,32 @@
         >
 
             <div class="page-title">
+                <h1>💬 102 операторымен байланыс</h1>
 
-                <h1>💬 102 операторымен чат</h1>
-
-                <p>
-                    Оператормен тапсырмалар бойынша
-                    хабарлама алмасу.
+                <p id="policeChatStatus">
+                    Байланыс орнатылуда...
                 </p>
-
             </div>
 
-            <div class="police-chat-layout">
+            <div class="police-card">
 
-                <div class="police-contact-card">
+                <div id="policeChatMessages"></div>
 
-                    <h3>🎧 102 операторы</h3>
+                <div class="chat-input-row">
 
-                    <p>
-                        Оператормен байланыс арқылы
-                        тапсырма туралы ақпаратты
-                        нақтылауға болады.
-                    </p>
-
-                    <p>
-                        Байланыс:
-                        <strong id="policeChatStatus">
-                            Қосылуда...
-                        </strong>
-                    </p>
+                    <input
+                        type="text"
+                        id="policeMessageInput"
+                        class="police-input"
+                        placeholder="Хабарлама жазыңыз..."
+                    >
 
                     <button
-                        class="btn btn-primary"
-                        onclick="showPoliceSection('policeCalls')"
+                        class="police-btn primary"
+                        onclick="policeSendMessage()"
                     >
-                        📞 Қоңырау бөлімі
+                        📤 Жіберу
                     </button>
-
-                </div>
-
-                <div class="chat-container">
-
-                    <div class="chat-header">
-
-                        🎧 Оператор
-
-                        <span
-                            id="policeChatOperatorName"
-                            style="font-size:12px;color:#94a9c4;"
-                        >
-                            QAMQOR 2.0
-                        </span>
-
-                    </div>
-
-                    <div
-                        class="chat-messages"
-                        id="policeChatMessages"
-                    ></div>
-
-                    <div class="chat-input">
-
-                        <input
-                            type="text"
-                            id="policeMessageInput"
-                            placeholder="Хабарлама жазыңыз..."
-                        >
-
-                        <button
-                            class="btn btn-primary"
-                            onclick="policeSendMessage()"
-                        >
-                            ➤
-                        </button>
-
-                    </div>
 
                 </div>
 
@@ -1054,9 +503,7 @@
 
         </section>
 
-        <!-- =====================================
-             CALLS
-        ====================================== -->
+        <!-- АУДИО ЖӘНЕ БЕЙНЕҚОҢЫРАУ -->
 
         <section
             id="policeCalls"
@@ -1064,196 +511,78 @@
         >
 
             <div class="page-title">
-
                 <h1>📞 Оператормен қоңырау</h1>
 
-                <p>
-                    Аудио және бейнебайланыс.
+                <p id="policeCallStatus">
+                    Қоңырау басталған жоқ
                 </p>
-
             </div>
 
-            <div class="police-grid">
+            <div class="police-card">
 
-                <div class="police-call-panel">
+                <h3>📹 Бейнебайланыс</h3>
 
-                    <div style="
-                        font-size:60px;
-                        margin-bottom:20px;
-                    ">
-                        🎧
+                <div class="video-row">
+
+                    <div>
+                        <p>Менің камерам</p>
+
+                        <video
+                            id="policeLocalVideo"
+                            autoplay
+                            muted
+                            playsinline
+                        ></video>
                     </div>
 
-                    <h2>102 операторы</h2>
+                    <div>
+                        <p>Оператор</p>
 
-                    <p
-                        id="policeCallStatus"
-                        style="
-                            color:#94a9c4;
-                            margin-top:15px;
-                        "
-                    >
-                        Қоңырау басталған жоқ
-                    </p>
-
-                    <div class="police-actions"
-                         style="justify-content:center;">
-
-                        <button onclick="policeStartVoiceCall()">
-                            📞 Аудио
-                        </button>
-
-                        <button onclick="policeStartVideoCall()">
-                            🎥 Видео
-                        </button>
-
-                        <button
-                            class="success"
-                            onclick="policeAcceptIncomingCall()"
-                        >
-                            ✅ Қабылдау
-                        </button>
-
-                        <button
-                            class="danger"
-                            onclick="policeEndCall()"
-                        >
-                            🔴 Аяқтау
-                        </button>
-
+                        <video
+                            id="policeRemoteVideo"
+                            autoplay
+                            playsinline
+                        ></video>
                     </div>
 
                 </div>
 
-                <div class="police-call-panel">
+                <div style="margin-top:20px;">
 
-                    <h3>🎥 Бейнебайланыс</h3>
-
-                    <video
-                        id="policeRemoteVideo"
-                        autoplay
-                        playsinline
-                    ></video>
-
-                    <video
-                        id="policeLocalVideo"
-                        class="local-video"
-                        autoplay
-                        muted
-                        playsinline
-                    ></video>
-
-                    <div class="police-actions"
-                         style="justify-content:center;">
-
-                        <button onclick="policeToggleMicrophone()">
-                            🎤 Микрофон
-                        </button>
-
-                        <button onclick="policeToggleCamera()">
-                            📷 Камера
-                        </button>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div
-                class="police-notice"
-                style="margin-top:20px;"
-            >
-                ℹ️ Бұл — оқу жобасының байланыс бөлімі.
-                Ол нақты 102 телефон қызметіне
-                қосылмайды. Браузерлік қоңыраулар
-                үшін WebRTC және серверлік
-                сигнализация қажет.
-            </div>
-
-        </section>
-
-        <!-- =====================================
-             HISTORY
-        ====================================== -->
-
-        <section
-            id="history"
-            class="police-section"
-        >
-
-            <div class="page-title">
-
-                <h1>📚 Тапсырмалар тарихы</h1>
-
-                <p>
-                    Бұрын орындалған тапсырмалар.
-                </p>
-
-            </div>
-
-            <div class="card">
-
-                <div class="police-filter-row">
-
-                    <input
-                        type="search"
-                        id="policeHistorySearch"
-                        class="form-control"
-                        placeholder="🔎 Тапсырманы іздеу..."
-                        oninput="policeLoadHistory()"
+                    <button
+                        class="police-btn primary"
+                        onclick="policeStartVoiceCall()"
                     >
+                        📞 Аудио
+                    </button>
 
-                    <select
-                        id="policeHistoryStatus"
-                        class="form-control"
-                        onchange="policeLoadHistory()"
+                    <button
+                        class="police-btn primary"
+                        onclick="policeStartVideoCall()"
                     >
+                        📹 Бейнеқоңырау
+                    </button>
 
-                        <option value="">
-                            Барлық мәртебелер
-                        </option>
+                    <button
+                        class="police-btn"
+                        onclick="policeToggleMicrophone()"
+                    >
+                        🎤 Микрофон
+                    </button>
 
-                        <option value="success">
-                            Аяқталған
-                        </option>
+                    <button
+                        class="police-btn"
+                        onclick="policeToggleCamera()"
+                    >
+                        📷 Камера
+                    </button>
 
-                        <option value="active">
-                            Орындалуда
-                        </option>
-
-                    </select>
-
-                </div>
-
-                <div class="table-container">
-
-                    <table>
-
-                        <thead>
-
-                            <tr>
-                                <th>ID</th>
-                                <th>Тапсырма</th>
-                                <th>Мекенжай</th>
-                                <th>Басымдық</th>
-                                <th>Күні</th>
-                                <th>Мәртебесі</th>
-                            </tr>
-
-                        </thead>
-
-                        <tbody id="policeHistoryTable">
-
-                            <tr>
-                                <td colspan="6">
-                                    Тарих жүктелуде...
-                                </td>
-                            </tr>
-
-                        </tbody>
-
-                    </table>
+                    <button
+                        class="police-btn danger"
+                        onclick="policeEndCall()"
+                    >
+                        🔴 Қоңырауды аяқтау
+                    </button>
 
                 </div>
 
@@ -1261,109 +590,46 @@
 
         </section>
 
-        <!-- =====================================
-             PROFILE
-        ====================================== -->
+        <!-- ПРОФИЛЬ -->
 
         <section
-            id="profile"
+            id="policeProfile"
             class="police-section"
         >
 
             <div class="page-title">
-
                 <h1>👤 Менің профилім</h1>
-
-                <p>
-                    Патруль қызметкерінің жеке мәліметтері.
-                </p>
-
+                <p>Патруль қызметкерінің мәліметтері</p>
             </div>
 
-            <div class="police-grid">
+            <div class="police-card">
 
-                <div class="card">
+                <p>
+                    <strong>Аты-жөні:</strong>
+                    <span id="policeProfileName">—</span>
+                </p>
 
-                    <div style="
-                        text-align:center;
-                        font-size:65px;
-                        margin-bottom:20px;
-                    ">
-                        👮
-                    </div>
+                <p>
+                    <strong>Email:</strong>
+                    <span id="policeProfileEmail">—</span>
+                </p>
 
-                    <h2
-                        id="policeProfileName"
-                        style="text-align:center;"
-                    >
-                        Қызметкер
-                    </h2>
+                <p>
+                    <strong>Телефон:</strong>
+                    <span id="policeProfilePhone">—</span>
+                </p>
 
-                    <p style="
-                        text-align:center;
-                        color:#94a9c4;
-                        margin-top:10px;
-                    ">
-                        Патруль қызметкері
-                    </p>
+                <p>
+                    <strong>Рөлі:</strong>
+                    <span id="policeProfileRole">Патруль</span>
+                </p>
 
-                </div>
-
-                <div class="card">
-
-                    <h3>📋 Қызметтік ақпарат</h3>
-
-                    <div class="police-profile-row">
-
-                        <span>Қызметкер ID</span>
-
-                        <span id="policeProfileId">
-                            —
-                        </span>
-
-                    </div>
-
-                    <div class="police-profile-row">
-
-                        <span>Аты-жөні</span>
-
-                        <span id="policeProfileFullName">
-                            —
-                        </span>
-
-                    </div>
-
-                    <div class="police-profile-row">
-
-                        <span>Электрондық пошта</span>
-
-                        <span id="policeProfileEmail">
-                            —
-                        </span>
-
-                    </div>
-
-                    <div class="police-profile-row">
-
-                        <span>Патруль нөмірі</span>
-
-                        <span id="policeProfilePatrol">
-                            —
-                        </span>
-
-                    </div>
-
-                    <div class="police-profile-row">
-
-                        <span>Мәртебесі</span>
-
-                        <span id="policeProfileStatus">
-                            —
-                        </span>
-
-                    </div>
-
-                </div>
+                <button
+                    class="police-btn primary"
+                    onclick="policeLoadProfile()"
+                >
+                    🔄 Профильді жаңарту
+                </button>
 
             </div>
 
@@ -1373,15 +639,62 @@
 
 </div>
 
-<!-- =====================================
-     JAVASCRIPT
-====================================== -->
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- JAVASCRIPT -->
 
 <script src="js/auth.js"></script>
-
 <script src="js/police.js"></script>
+
+<!-- БӨЛІМДЕР АРАСЫНДА АУЫСУ -->
+<script>
+    /*
+       police.js 1-бөліміндегі showPoliceSection()
+       функциясын осы нұсқамен АУЫСТЫР.
+       Екі рет жариялаудың қажеті жоқ.
+    */
+
+    function showPoliceSection(sectionId, button = null) {
+
+        document.querySelectorAll(".police-section")
+            .forEach(section => {
+                section.classList.remove("active");
+                section.style.display = "none";
+            });
+
+        const selected = document.getElementById(sectionId);
+
+        if (!selected) return;
+
+        selected.classList.add("active");
+        selected.style.display = "block";
+
+        document.querySelectorAll(".police-sidebar button")
+            .forEach(btn => btn.classList.remove("active"));
+
+        if (button) button.classList.add("active");
+
+        if (sectionId === "policeDashboard") {
+            policeLoadDashboard();
+        }
+
+        if (sectionId === "policeTasks") {
+            policeLoadTasks();
+        }
+
+        if (sectionId === "policeMapSection") {
+            policeInitializeMap();
+
+            setTimeout(() => {
+                if (policeMap) {
+                    policeMap.invalidateSize();
+                }
+            }, 150);
+        }
+
+        if (sectionId === "policeProfile") {
+            policeLoadProfile();
+        }
+    }
+</script>
 
 </body>
 </html>

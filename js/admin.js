@@ -1,1904 +1,619 @@
-/* ============================================
-   QAMQOR 2.0 — ADMIN PANEL
-   ӘКІМШІНІҢ БАСҚАРУ ЖҮЙЕСІ
-============================================ */
+
+/* ==========================================
+   QAMQOR 2.0 — ADMIN.JS
+   ӘКІМШІ ПАНЕЛІ
+   FastAPI + SQLite
+========================================== */
 
 "use strict";
 
-/* ============================================
-   GLOBAL VARIABLES
-============================================ */
-
-let adminMap = null;
-let adminMapLayers = [];
-
-let adminIncidentsChart = null;
-let adminIncidentTypesChart = null;
-let adminMonthlyChart = null;
-
+let adminUser = null;
 let adminUsersPage = 1;
 let adminIncidentsPage = 1;
 
-let adminCurrentUser = null;
-
-const ADMIN_PAGE_LIMIT = 10;
+const ADMIN_PAGE_SIZE = 100;
 
 
-/* ============================================
-   INITIALIZATION
-============================================ */
+// ==========================================
+// КӨМЕКШІ ФУНКЦИЯЛАР
+// ==========================================
 
-document.addEventListener("DOMContentLoaded", async () => {
-
-    try {
-
-        const user = await checkAuth(["admin"]);
-
-        if (!user) return;
-
-        adminCurrentUser = user;
-
-        adminSetText(
-            "adminName",
-            user.full_name || "Әкімші"
-        );
-
-        adminSetText(
-            "adminProfileName",
-            user.full_name || "Әкімші"
-        );
-
-        adminSetText(
-            "adminProfileFullName",
-            user.full_name || "—"
-        );
-
-        adminSetText(
-            "adminProfileId",
-            user.id ?? "—"
-        );
-
-        adminSetText(
-            "adminProfileEmail",
-            user.email || "—"
-        );
-
-        adminInitializeForms();
-
-        await adminLoadDashboard();
-
-        adminSetText(
-            "adminConnectionStatus",
-            "🟢 Онлайн"
-        );
-
-    } catch (error) {
-
-        console.error("Admin initialization:", error);
-
-        adminSetText(
-            "adminConnectionStatus",
-            "🔴 Қате"
-        );
-    }
-});
-
-
-/* ============================================
-   HELPERS
-============================================ */
+function adminEl(id) {
+    return document.getElementById(id);
+}
 
 function adminSetText(id, value) {
-
-    const element = document.getElementById(id);
+    const element = adminEl(id);
 
     if (element) {
-        element.textContent = String(value ?? "");
+        element.textContent = value ?? "—";
     }
 }
 
-function adminElement(tag, text = "", className = "") {
+function adminItems(result) {
+    if (Array.isArray(result)) return result;
 
-    const element = document.createElement(tag);
-
-    element.textContent = String(text ?? "");
-
-    if (className) {
-        element.className = className;
-    }
-
-    return element;
-}
-
-function adminGetItems(data) {
-
-    if (Array.isArray(data)) {
-        return data;
-    }
-
-    return Array.isArray(data?.items)
-        ? data.items
+    return Array.isArray(result?.items)
+        ? result.items
         : [];
 }
 
-function adminFormatDate(value) {
-
+function adminDate(value) {
     if (!value) return "—";
 
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) {
-        return "—";
-    }
-
-    return date.toLocaleString("kk-KZ");
+    return Number.isNaN(date.getTime())
+        ? String(value)
+        : date.toLocaleString("kk-KZ");
 }
 
-function adminStatusText(status) {
-
-    const statuses = {
-        new: "🆕 Жаңа",
-        active: "🚔 Орындалуда",
-        success: "✅ Аяқталған",
-        blocked: "🔴 Бұғатталған",
-        available: "🟢 Қолжетімді",
-        busy: "🟠 Тапсырмада",
-        offline: "⚫ Офлайн"
-    };
-
-    return statuses[status] || status || "—";
+function adminStatus(status) {
+    return {
+        new: "Жаңа",
+        accepted: "Қабылданды",
+        active: "Орындалуда",
+        success: "Аяқталды",
+        cancelled: "Бас тартылды",
+        free: "Бос",
+        busy: "Бос емес"
+    }[status] || status;
 }
 
-function adminRoleText(role) {
-
-    const roles = {
-        citizen: "👤 Азамат",
-        operator: "🎧 Оператор",
-        police: "🚔 Патруль",
-        admin: "⚙️ Әкімші"
-    };
-
-    return roles[role] || role || "—";
+function adminRole(role) {
+    return {
+        citizen: "Азамат",
+        operator: "102 операторы",
+        police: "Патруль",
+        admin: "Әкімші"
+    }[role] || role;
 }
 
-function adminShowError(error) {
+function adminNotify(message, isError = false) {
+    const element = adminEl("adminNotification");
 
-    console.error("QAMQOR Admin:", error);
-
-    alert(
-        error?.message ||
-        "Әрекетті орындау мүмкін болмады."
-    );
-}
-
-function adminClearTable(tableId, colspan, message) {
-
-    const table = document.getElementById(tableId);
-
-    if (!table) return;
-
-    table.replaceChildren();
-
-    const row = document.createElement("tr");
-    const cell = document.createElement("td");
-
-    cell.colSpan = colspan;
-    cell.textContent = message;
-
-    row.appendChild(cell);
-    table.appendChild(row);
-}
-
-function adminAppendTableRow(tableId, values, action = null) {
-
-    const table = document.getElementById(tableId);
-
-    if (!table) return;
-
-    const row = document.createElement("tr");
-
-    values.forEach(value => {
-
-        const cell = document.createElement("td");
-
-        cell.textContent = String(value ?? "—");
-
-        row.appendChild(cell);
-    });
-
-    if (action) {
-
-        const cell = document.createElement("td");
-
-        action(cell);
-
-        row.appendChild(cell);
-    }
-
-    table.appendChild(row);
-}
-
-function adminButton(text, handler, className = "btn btn-primary") {
-
-    const button = adminElement(
-        "button",
-        text,
-        className
-    );
-
-    button.type = "button";
-
-    button.addEventListener("click", handler);
-
-    return button;
-}
-
-function adminRenderPagination(containerId, total, currentPage, onChange) {
-
-    const container = document.getElementById(containerId);
-
-    if (!container) return;
-
-    container.replaceChildren();
-
-    const totalPages = Math.ceil(total / ADMIN_PAGE_LIMIT);
-
-    if (totalPages <= 1) return;
-
-    for (let page = 1; page <= totalPages; page++) {
-
-        const button = adminButton(
-            String(page),
-            () => onChange(page),
-            page === currentPage
-                ? "btn btn-primary"
-                : "btn btn-outline"
-        );
-
-        button.style.marginRight = "8px";
-        button.style.marginBottom = "8px";
-
-        container.appendChild(button);
+    if (element) {
+        element.textContent = message;
+        element.style.display = "block";
+        element.style.color = isError
+            ? "#ff929b"
+            : "#69e0ab";
+    } else {
+        alert(message);
     }
 }
 
+function adminCreateText(tag, text) {
+    const element = document.createElement(tag);
+    element.textContent = text ?? "—";
+    return element;
+}
 
-/* ============================================
-   NAVIGATION
-============================================ */
+
+// ==========================================
+// БӨЛІМДЕРДІ АУЫСТЫРУ
+// ==========================================
 
 function showAdminSection(sectionId, button = null) {
-
     document.querySelectorAll(".admin-section")
         .forEach(section => {
-
+            section.style.display = "none";
             section.classList.remove("active");
         });
 
-    const target = document.getElementById(sectionId);
+    const selected = adminEl(sectionId);
 
-    if (!target) return;
+    if (!selected) return;
 
-    target.classList.add("active");
+    selected.style.display = "block";
+    selected.classList.add("active");
 
     document.querySelectorAll(".sidebar-menu button")
-        .forEach(item => {
-
-            item.classList.remove("active");
-        });
+        .forEach(item => item.classList.remove("active"));
 
     if (button) {
-
         button.classList.add("active");
-
-    } else {
-
-        const matchingButton = [
-            ...document.querySelectorAll(".sidebar-menu button")
-        ].find(item => {
-
-            const onclick = item.getAttribute("onclick") || "";
-
-            return onclick.includes(`'${sectionId}'`);
-        });
-
-        matchingButton?.classList.add("active");
     }
 
-    switch (sectionId) {
+    const actions = {
+        adminDashboard: adminLoadDashboard,
+        adminUsers: adminLoadUsers,
+        adminIncidents: adminLoadIncidents,
+        adminPatrols: adminLoadPatrols
+    };
 
-        case "dashboard":
-            adminLoadDashboard();
-            break;
-
-        case "users":
-            adminLoadUsers();
-            break;
-
-        case "operators":
-            adminLoadOperators();
-            break;
-
-        case "patrols":
-            adminLoadPatrols();
-            adminLoadAvailableOfficers();
-            break;
-
-        case "incidents":
-            adminLoadIncidents();
-            break;
-
-        case "adminMapSection":
-
-            setTimeout(() => {
-
-                adminInitializeMap();
-
-                adminMap?.invalidateSize();
-
-                adminRefreshMap();
-
-            }, 150);
-
-            break;
-
-        case "ratings":
-            adminLoadRatings();
-            break;
-
-        case "statistics":
-            adminLoadStatistics();
-            break;
-
-        case "audit":
-            adminLoadAudit();
-            break;
-
-        case "profile":
-            adminLoadProfile();
-            break;
+    if (actions[sectionId]) {
+        actions[sectionId]();
     }
 }
 
 
-/* ============================================
-   DASHBOARD
-============================================ */
+// ==========================================
+// ӘКІМШІ СТАТИСТИКАСЫ
+// ==========================================
 
 async function adminLoadDashboard() {
-
     try {
-
         const data = await apiRequest(
             "/admin/dashboard"
         );
 
-        adminSetText(
-            "adminTotalUsers",
-            data.total_users ?? 0
-        );
+        const fields = {
+            adminTotalUsers: data.total_users,
+            adminTotalIncidents: data.total_incidents,
+            adminTotalPatrols: data.total_patrols,
+            adminActiveIncidents: data.active_incidents,
+            adminNewIncidents: data.new_incidents,
+            adminCompletedIncidents:
+                data.completed_incidents
+        };
 
-        adminSetText(
-            "adminTotalOperators",
-            data.total_operators ?? 0
-        );
+        Object.entries(fields).forEach(([id, value]) => {
+            adminSetText(id, value ?? 0);
+        });
 
-        adminSetText(
-            "adminTotalPatrols",
-            data.total_patrols ?? 0
-        );
-
-        adminSetText(
-            "adminTotalIncidents",
-            data.total_incidents ?? 0
-        );
-
-        adminSetText(
-            "adminNotifications",
-            data.new_incidents ?? 0
-        );
-
-        adminSetText(
-            "adminSystemStatus",
-            data.system_status || "Белсенді"
-        );
-
-        adminRenderLatestIncidents(
-            data.latest_incidents || []
-        );
-
-        adminRenderSystemHealth(
-            data.health || {}
+        adminRenderRoleStatistics(
+            data.users_by_role || []
         );
 
     } catch (error) {
-
-        console.error(error);
-
-        adminSetText(
-            "adminSystemStatus",
-            "Сервермен байланыс жоқ"
+        adminNotify(
+            "Статистика жүктелмеді: " +
+            error.message,
+            true
         );
     }
 }
 
-function adminRefreshDashboard() {
 
-    adminLoadDashboard();
-}
+// ==========================================
+// РӨЛДЕР БОЙЫНША СТАТИСТИКА
+// ==========================================
 
-function adminRenderLatestIncidents(items) {
-
-    const container = document.getElementById(
-        "adminLatestIncidents"
-    );
+function adminRenderRoleStatistics(items) {
+    const container = adminEl("adminRoleStatistics");
 
     if (!container) return;
 
     container.replaceChildren();
 
-    if (!items.length) {
+    items.forEach(item => {
+        const card = document.createElement("div");
 
-        container.appendChild(
-            adminElement(
+        card.style.cssText = `
+            padding: 14px;
+            margin: 8px 0;
+            border-radius: 10px;
+            background: #17354e;
+            color: white;
+        `;
+
+        card.append(
+            adminCreateText(
+                "strong",
+                adminRole(item.role)
+            ),
+
+            adminCreateText(
                 "p",
-                "Өтініштер жоқ"
+                `Саны: ${item.total}`
             )
         );
 
-        return;
-    }
-
-    items.forEach(item => {
-
-        const button = adminButton(
-            `🚨 #${item.id} — ${item.title}`,
-            () => {
-
-                showAdminSection("incidents");
-
-                adminViewIncident(item.id);
-            },
-            "chat-user"
-        );
-
-        container.appendChild(button);
+        container.appendChild(card);
     });
 }
 
-function adminRenderSystemHealth(health) {
 
-    const container = document.getElementById(
-        "adminSystemHealth"
-    );
+// ==========================================
+// КЕСТЕ ҚҰРАСТЫРУ
+// ==========================================
+
+function adminRenderTable(
+    containerId,
+    headers,
+    rows
+) {
+    const container = adminEl(containerId);
 
     if (!container) return;
 
     container.replaceChildren();
 
-    const fields = [
-        ["API", health.api],
-        ["Дерекқор", health.database],
-        ["WebSocket", health.websocket],
-        ["Сервер", health.server]
-    ];
+    if (!rows.length) {
+        container.appendChild(
+            adminCreateText(
+                "p",
+                "Деректер табылмады."
+            )
+        );
+        return;
+    }
 
-    fields.forEach(([name, value]) => {
+    const wrapper = document.createElement("div");
 
-        const paragraph = document.createElement("p");
+    wrapper.style.cssText = `
+        width: 100%;
+        overflow-x: auto;
+    `;
 
-        paragraph.style.margin = "12px 0";
+    const table = document.createElement("table");
 
-        paragraph.textContent =
-            `${name}: ${value ?? "Белгісіз"}`;
+    table.style.cssText = `
+        width: 100%;
+        border-collapse: collapse;
+        color: white;
+        font-size: 14px;
+    `;
 
-        container.appendChild(paragraph);
+    const thead = document.createElement("thead");
+    const headingRow = document.createElement("tr");
+
+    headers.forEach(header => {
+        const th = document.createElement("th");
+
+        th.textContent = header;
+
+        th.style.cssText = `
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #46617b;
+        `;
+
+        headingRow.appendChild(th);
     });
+
+    thead.appendChild(headingRow);
+
+    const tbody = document.createElement("tbody");
+
+    rows.forEach(row => {
+        const tr = document.createElement("tr");
+
+        row.forEach(value => {
+            const td = document.createElement("td");
+
+            td.textContent = value ?? "—";
+
+            td.style.cssText = `
+                padding: 12px;
+                border-bottom: 1px solid #344e65;
+                vertical-align: top;
+            `;
+
+            tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+    });
+
+    table.append(thead, tbody);
+    wrapper.appendChild(table);
+    container.appendChild(wrapper);
 }
 
 
-/* ============================================
-   USERS
-============================================ */
+// ==========================================
+// ПАЙДАЛАНУШЫЛАР ТІЗІМІ
+// ==========================================
 
-async function adminLoadUsers() {
+async function adminLoadUsers(page = 1) {
+    adminUsersPage = page;
 
     const search =
-        document.getElementById("adminUserSearch")
-            ?.value || "";
-
-    const role =
-        document.getElementById("adminUserRoleFilter")
-            ?.value || "";
-
-    const status =
-        document.getElementById("adminUserStatusFilter")
-            ?.value || "";
-
-    const params = new URLSearchParams({
-        page: adminUsersPage,
-        limit: ADMIN_PAGE_LIMIT,
-        search,
-        role,
-        status
-    });
+        adminEl("adminUserSearch")?.value.trim() || "";
 
     try {
-
-        const data = await apiRequest(
-            "/admin/users?" + params.toString()
-        );
-
-        const users = adminGetItems(data);
-
-        adminClearTable(
-            "adminUsersTable",
-            7,
-            users.length
-                ? ""
-                : "Пайдаланушылар табылмады"
-        );
-
-        if (!users.length) return;
-
-        document.getElementById(
-            "adminUsersTable"
-        ).replaceChildren();
-
-        users.forEach(user => {
-
-            adminAppendTableRow(
-                "adminUsersTable",
-                [
-                    user.id,
-                    user.full_name,
-                    user.email,
-                    adminRoleText(user.role),
-                    user.is_active
-                        ? "🟢 Белсенді"
-                        : "🔴 Бұғатталған",
-                    adminFormatDate(user.created_at)
-                ],
-                cell => {
-
-                    const button = adminButton(
-                        user.is_active
-                            ? "🔒 Бұғаттау"
-                            : "🔓 Белсендіру",
-                        () => adminToggleUserStatus(
-                            user.id,
-                            !user.is_active
-                        ),
-                        user.is_active
-                            ? "btn btn-danger"
-                            : "btn btn-success"
-                    );
-
-                    cell.appendChild(button);
-                }
-            );
+        const query = new URLSearchParams({
+            page: String(page),
+            limit: String(ADMIN_PAGE_SIZE),
+            search
         });
 
-        adminRenderPagination(
-            "adminUsersPagination",
-            data.total ?? users.length,
-            adminUsersPage,
-            page => {
-
-                adminUsersPage = page;
-
-                adminLoadUsers();
-            }
+        const result = await apiRequest(
+            `/admin/users?${query}`
         );
 
-    } catch (error) {
+        const items = adminItems(result);
 
-        adminClearTable(
+        adminRenderTable(
             "adminUsersTable",
-            7,
-            "Пайдаланушыларды жүктеу мүмкін болмады"
+            [
+                "ID",
+                "Аты-жөні",
+                "Email",
+                "Телефон",
+                "Рөлі",
+                "Тіркелген күні"
+            ],
+            items.map(item => [
+                item.id,
+                item.full_name,
+                item.email,
+                item.phone,
+                adminRole(item.role),
+                adminDate(item.created_at)
+            ])
         );
 
-        console.error(error);
-    }
-}
-
-
-/* ============================================
-   BLOCK / UNBLOCK USER
-============================================ */
-
-async function adminToggleUserStatus(userId, isActive) {
-
-    if (
-        adminCurrentUser &&
-        Number(userId) === Number(adminCurrentUser.id)
-    ) {
-
-        alert("Өз аккаунтыңызды бұғаттай алмайсыз!");
-
-        return;
-    }
-
-    const action = isActive
-        ? "белсендіру"
-        : "бұғаттау";
-
-    if (!confirm(`Пайдаланушыны ${action} керек пе?`)) {
-        return;
-    }
-
-    try {
-
-        await apiRequest(
-            `/admin/users/${userId}/status`,
-            {
-                method: "PATCH",
-
-                body: JSON.stringify({
-                    is_active: isActive
-                })
-            }
+        adminSetText(
+            "adminUsersCount",
+            result.total ?? items.length
         );
-
-        alert("✅ Пайдаланушы мәртебесі өзгертілді!");
-
-        await adminLoadUsers();
 
     } catch (error) {
-
-        adminShowError(error);
+        adminNotify(
+            "Пайдаланушылар жүктелмеді: " +
+            error.message,
+            true
+        );
     }
 }
 
 
-/* ============================================
-   USER MODAL
-============================================ */
+// ==========================================
+// ӨТІНІШТЕР ТІЗІМІ
+// ==========================================
 
-function adminOpenUserModal(role = "citizen") {
+async function adminLoadIncidents(page = 1) {
+    adminIncidentsPage = page;
 
-    const modal = document.getElementById(
-        "adminUserModal"
-    );
-
-    const form = document.getElementById(
-        "adminUserForm"
-    );
-
-    if (!modal || !form) return;
-
-    form.reset();
-
-    document.getElementById(
-        "adminNewUserRole"
-    ).value = role;
-
-    modal.classList.add("active");
-
-    document.getElementById(
-        "adminNewUserName"
-    )?.focus();
-}
-
-function adminCloseUserModal() {
-
-    document.getElementById(
-        "adminUserModal"
-    )?.classList.remove("active");
-}
-
-async function adminCreateUser(event) {
-
-    event.preventDefault();
-
-    const fullName =
-        document.getElementById(
-            "adminNewUserName"
-        ).value.trim();
-
-    const email =
-        document.getElementById(
-            "adminNewUserEmail"
-        ).value.trim();
-
-    const phone =
-        document.getElementById(
-            "adminNewUserPhone"
-        ).value.trim();
-
-    const role =
-        document.getElementById(
-            "adminNewUserRole"
-        ).value;
-
-    const password =
-        document.getElementById(
-            "adminNewUserPassword"
-        ).value;
-
-    if (
-        !fullName ||
-        !email ||
-        password.length < 8
-    ) {
-
-        alert("Мәліметтерді дұрыс толтырыңыз!");
-
-        return;
-    }
+    const search =
+        adminEl("adminIncidentSearch")?.value.trim() || "";
 
     try {
-
-        await apiRequest(
-            "/admin/users",
-            {
-                method: "POST",
-
-                body: JSON.stringify({
-                    full_name: fullName,
-                    email,
-                    phone,
-                    role,
-                    password
-                })
-            }
-        );
-
-        alert("✅ Пайдаланушы қосылды!");
-
-        adminCloseUserModal();
-
-        await Promise.allSettled([
-            adminLoadUsers(),
-            adminLoadOperators(),
-            adminLoadDashboard()
-        ]);
-
-    } catch (error) {
-
-        adminShowError(error);
-    }
-}
-
-
-/* ============================================
-   OPERATORS
-============================================ */
-
-async function adminLoadOperators() {
-
-    try {
-
-        const data = await apiRequest(
-            "/admin/operators"
-        );
-
-        const operators = adminGetItems(data);
-
-        adminClearTable(
-            "adminOperatorsTable",
-            6,
-            operators.length
-                ? ""
-                : "Операторлар жоқ"
-        );
-
-        if (!operators.length) return;
-
-        document.getElementById(
-            "adminOperatorsTable"
-        ).replaceChildren();
-
-        operators.forEach(operator => {
-
-            adminAppendTableRow(
-                "adminOperatorsTable",
-                [
-                    operator.id,
-                    operator.full_name,
-                    operator.email,
-                    operator.is_active
-                        ? "🟢 Белсенді"
-                        : "🔴 Бұғатталған",
-                    operator.incidents_count ?? 0
-                ],
-                cell => {
-
-                    cell.appendChild(
-                        adminButton(
-                            operator.is_active
-                                ? "Бұғаттау"
-                                : "Белсендіру",
-                            () => adminToggleOperator(
-                                operator.id,
-                                !operator.is_active
-                            ),
-                            operator.is_active
-                                ? "btn btn-danger"
-                                : "btn btn-success"
-                        )
-                    );
-                }
-            );
+        const query = new URLSearchParams({
+            page: String(page),
+            limit: String(ADMIN_PAGE_SIZE),
+            search
         });
 
+        const result = await apiRequest(
+            `/admin/incidents?${query}`
+        );
+
+        const items = adminItems(result);
+
+        adminRenderTable(
+            "adminIncidentsTable",
+            [
+                "№",
+                "Оқиға",
+                "Түрі",
+                "Мекенжай",
+                "Азамат",
+                "Мәртебе",
+                "Күні"
+            ],
+            items.map(item => [
+                item.id,
+                item.title,
+                item.type,
+                item.address,
+                item.citizen_name,
+                adminStatus(item.status),
+                adminDate(item.created_at)
+            ])
+        );
+
+        adminSetText(
+            "adminIncidentsCount",
+            result.total ?? items.length
+        );
+
     } catch (error) {
-
-        console.error(error);
-
-        adminClearTable(
-            "adminOperatorsTable",
-            6,
-            "Операторларды жүктеу мүмкін болмады"
+        adminNotify(
+            "Өтініштер жүктелмеді: " +
+            error.message,
+            true
         );
     }
 }
 
-async function adminToggleOperator(id, isActive) {
 
-    try {
-
-        await apiRequest(
-            `/admin/users/${id}/status`,
-            {
-                method: "PATCH",
-
-                body: JSON.stringify({
-                    is_active: isActive
-                })
-            }
-        );
-
-        await adminLoadOperators();
-
-    } catch (error) {
-
-        adminShowError(error);
-    }
-}
-
-
-/* ============================================
-   PATROLS
-============================================ */
+// ==========================================
+// ПАТРУЛЬДЕР ТІЗІМІ
+// ==========================================
 
 async function adminLoadPatrols() {
-
-    try {
-
-        const data = await apiRequest(
-            "/admin/patrols"
-        );
-
-        const patrols = adminGetItems(data);
-
-        adminRenderPatrolSummary(patrols);
-
-        adminClearTable(
-            "adminPatrolsTable",
-            6,
-            patrols.length
-                ? ""
-                : "Патрульдер жоқ"
-        );
-
-        if (!patrols.length) return;
-
-        document.getElementById(
-            "adminPatrolsTable"
-        ).replaceChildren();
-
-        patrols.forEach(patrol => {
-
-            adminAppendTableRow(
-                "adminPatrolsTable",
-                [
-                    patrol.id,
-                    patrol.name,
-                    patrol.region,
-                    patrol.officer_name || "—",
-                    adminStatusText(patrol.status)
-                ],
-                cell => {
-
-                    const select = document.createElement("select");
-
-                    select.className = "form-control";
-
-                    [
-                        ["available", "Қолжетімді"],
-                        ["busy", "Тапсырмада"],
-                        ["offline", "Офлайн"]
-                    ].forEach(([value, label]) => {
-
-                        select.appendChild(
-                            new Option(label, value)
-                        );
-                    });
-
-                    select.value = patrol.status;
-
-                    select.addEventListener("change", () => {
-
-                        adminUpdatePatrolStatus(
-                            patrol.id,
-                            select.value
-                        );
-                    });
-
-                    cell.appendChild(select);
-                }
-            );
-        });
-
-    } catch (error) {
-
-        console.error(error);
-
-        adminClearTable(
-            "adminPatrolsTable",
-            6,
-            "Патрульдерді жүктеу мүмкін болмады"
-        );
-    }
-}
-
-function adminRenderPatrolSummary(patrols) {
-
-    const container = document.getElementById(
-        "adminPatrolSummary"
-    );
-
-    if (!container) return;
-
-    const available = patrols.filter(
-        item => item.status === "available"
-    ).length;
-
-    const busy = patrols.filter(
-        item => item.status === "busy"
-    ).length;
-
-    const offline = patrols.filter(
-        item => item.status === "offline"
-    ).length;
-
-    container.replaceChildren();
-
-    [
-        ["🟢 Қолжетімді", available],
-        ["🟠 Тапсырмада", busy],
-        ["⚫ Офлайн", offline]
-    ].forEach(([label, count]) => {
-
-        const paragraph = adminElement(
-            "p",
-            `${label}: ${count}`
-        );
-
-        paragraph.style.margin = "15px 0";
-
-        container.appendChild(paragraph);
-    });
-}
-
-async function adminLoadAvailableOfficers() {
-
-    const select = document.getElementById(
-        "adminPatrolOfficer"
-    );
-
-    if (!select) return;
-
-    try {
-
-        const data = await apiRequest(
-            "/admin/users?role=police&limit=100"
-        );
-
-        const officers = adminGetItems(data);
-
-        select.replaceChildren();
-
-        select.appendChild(
-            new Option("Қызметкерді таңдаңыз", "")
-        );
-
-        officers.forEach(officer => {
-
-            select.appendChild(
-                new Option(
-                    officer.full_name,
-                    officer.id
-                )
-            );
-        });
-
-    } catch (error) {
-
-        console.error(error);
-    }
-}
-
-async function adminCreatePatrol(event) {
-
-    event.preventDefault();
-
-    const name =
-        document.getElementById(
-            "adminPatrolName"
-        ).value.trim();
-
     const region =
-        document.getElementById(
-            "adminPatrolRegion"
-        ).value.trim();
+        adminEl("adminRegionFilter")?.value || "";
 
-    const officerId =
-        document.getElementById(
-            "adminPatrolOfficer"
-        ).value;
-
-    const status =
-        document.getElementById(
-            "adminPatrolStatus"
-        ).value;
-
-    if (!name || !region || !officerId) {
-
-        alert("Барлық міндетті жолдарды толтырыңыз!");
-
-        return;
-    }
+    const city =
+        adminEl("adminCityFilter")?.value || "";
 
     try {
+        const query = new URLSearchParams();
 
-        await apiRequest(
-            "/admin/patrols",
+        if (region) query.set("region", region);
+        if (city) query.set("city", city);
+
+        const endpoint = query.toString()
+            ? `/admin/patrols?${query}`
+            : "/admin/patrols";
+
+        const result = await apiRequest(endpoint);
+
+        const items = adminItems(result);
+
+        adminRenderTable(
+            "adminPatrolsTable",
+            [
+                "ID",
+                "Патруль",
+                "Облыс",
+                "Қала",
+                "Аудан",
+                "Мәртебе",
+                "Қызметкер"
+            ],
+            items.map(item => [
+                item.id,
+                item.name,
+                item.region,
+                item.city,
+                item.area,
+                adminStatus(item.status),
+                item.officer_name || "Тағайындалмаған"
+            ])
+        );
+
+        adminSetText(
+            "adminPatrolsCount",
+            result.total ?? items.length
+        );
+
+    } catch (error) {
+        adminNotify(
+            "Патрульдер жүктелмеді: " +
+            error.message,
+            true
+        );
+    }
+}
+
+
+// ==========================================
+// CSV ЭКСПОРТ
+// ==========================================
+
+async function adminExportIncidents() {
+    try {
+        const response = await fetch(
+            "/api/admin/export/incidents",
             {
-                method: "POST",
-
-                body: JSON.stringify({
-                    name,
-                    region,
-                    officer_id: Number(officerId),
-                    status
-                })
+                method: "GET",
+                credentials: "same-origin"
             }
         );
 
-        alert("🚔 Патруль қосылды!");
+        if (!response.ok) {
+            throw new Error(
+                `Экспорт қатесі: HTTP ${response.status}`
+            );
+        }
 
-        document.getElementById(
-            "adminPatrolForm"
-        ).reset();
+        const blob = await response.blob();
 
-        await Promise.allSettled([
-            adminLoadPatrols(),
-            adminLoadDashboard()
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = "qamqor_incidents.csv";
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        setTimeout(() => {
+            URL.revokeObjectURL(url);
+        }, 1000);
+
+        adminNotify(
+            "Өтініштер CSV форматында экспортталды"
+        );
+
+    } catch (error) {
+        adminNotify(
+            error.message,
+            true
+        );
+    }
+}
+
+
+// ==========================================
+// ІЗДЕУ
+// ==========================================
+
+function adminSearchUsers() {
+    adminLoadUsers(1);
+}
+
+function adminSearchIncidents() {
+    adminLoadIncidents(1);
+}
+
+
+// ==========================================
+// БЕТ ЖҮКТЕЛГЕН КЕЗДЕ
+// ==========================================
+
+document.addEventListener(
+    "DOMContentLoaded",
+    async () => {
+        adminUser = await checkAuth(["admin"]);
+
+        if (!adminUser) return;
+
+        adminSetText(
+            "adminName",
+            adminUser.full_name
+        );
+
+        const userSearch =
+            adminEl("adminUserSearch");
+
+        if (userSearch) {
+            userSearch.addEventListener(
+                "keydown",
+                event => {
+                    if (event.key === "Enter") {
+                        adminSearchUsers();
+                    }
+                }
+            );
+        }
+
+        const incidentSearch =
+            adminEl("adminIncidentSearch");
+
+        if (incidentSearch) {
+            incidentSearch.addEventListener(
+                "keydown",
+                event => {
+                    if (event.key === "Enter") {
+                        adminSearchIncidents();
+                    }
+                }
+            );
+        }
+
+        await Promise.all([
+            adminLoadDashboard(),
+            adminLoadUsers(),
+            adminLoadIncidents(),
+            adminLoadPatrols()
         ]);
-
-    } catch (error) {
-
-        adminShowError(error);
     }
-}
+);
 
-async function adminUpdatePatrolStatus(id, status) {
 
-    try {
+// ==========================================
+// ГЛОБАЛ ФУНКЦИЯЛАР
+// ==========================================
 
-        await apiRequest(
-            `/admin/patrols/${id}/status`,
-            {
-                method: "PATCH",
+window.showAdminSection =
+    showAdminSection;
 
-                body: JSON.stringify({
-                    status
-                })
-            }
-        );
+window.adminLoadDashboard =
+    adminLoadDashboard;
 
-        await adminLoadPatrols();
+window.adminLoadUsers =
+    adminLoadUsers;
 
-    } catch (error) {
+window.adminLoadIncidents =
+    adminLoadIncidents;
 
-        adminShowError(error);
+window.adminLoadPatrols =
+    adminLoadPatrols;
 
-        await adminLoadPatrols();
-    }
-}
+window.adminExportIncidents =
+    adminExportIncidents;
 
+window.adminSearchUsers =
+    adminSearchUsers;
 
-/* ============================================
-   INCIDENTS
-============================================ */
-
-async function adminLoadIncidents() {
-
-    const search =
-        document.getElementById(
-            "adminIncidentSearch"
-        )?.value || "";
-
-    const status =
-        document.getElementById(
-            "adminIncidentStatus"
-        )?.value || "";
-
-    const params = new URLSearchParams({
-        page: adminIncidentsPage,
-        limit: ADMIN_PAGE_LIMIT,
-        search,
-        status
-    });
-
-    try {
-
-        const data = await apiRequest(
-            "/admin/incidents?" + params.toString()
-        );
-
-        const incidents = adminGetItems(data);
-
-        adminClearTable(
-            "adminIncidentsTable",
-            7,
-            incidents.length
-                ? ""
-                : "Өтініштер табылмады"
-        );
-
-        if (!incidents.length) return;
-
-        document.getElementById(
-            "adminIncidentsTable"
-        ).replaceChildren();
-
-        incidents.forEach(incident => {
-
-            adminAppendTableRow(
-                "adminIncidentsTable",
-                [
-                    incident.id,
-                    incident.title,
-                    incident.citizen_name || "Азамат",
-                    incident.address,
-                    adminFormatDate(incident.created_at),
-                    adminStatusText(incident.status)
-                ],
-                cell => {
-
-                    cell.appendChild(
-                        adminButton(
-                            "Қарау",
-                            () => adminViewIncident(
-                                incident.id
-                            )
-                        )
-                    );
-                }
-            );
-        });
-
-        adminRenderPagination(
-            "adminIncidentsPagination",
-            data.total ?? incidents.length,
-            adminIncidentsPage,
-            page => {
-
-                adminIncidentsPage = page;
-
-                adminLoadIncidents();
-            }
-        );
-
-    } catch (error) {
-
-        console.error(error);
-
-        adminClearTable(
-            "adminIncidentsTable",
-            7,
-            "Өтініштерді жүктеу мүмкін болмады"
-        );
-    }
-}
-
-async function adminViewIncident(id) {
-
-    try {
-
-        const incident = await apiRequest(
-            `/admin/incidents/${id}`
-        );
-
-        const details = [
-            `ID: ${incident.id}`,
-            `Тақырыбы: ${incident.title || "—"}`,
-            `Түрі: ${incident.type || "—"}`,
-            `Азамат: ${incident.citizen_name || "—"}`,
-            `Мекенжай: ${incident.address || "—"}`,
-            `Сипаттамасы: ${incident.description || "—"}`,
-            `Мәртебесі: ${adminStatusText(incident.status)}`,
-            `Күні: ${adminFormatDate(incident.created_at)}`
-        ];
-
-        alert(details.join("\n"));
-
-    } catch (error) {
-
-        adminShowError(error);
-    }
-}
-
-
-/* ============================================
-   MAP
-============================================ */
-
-function adminInitializeMap() {
-
-    if (adminMap) return;
-
-    if (typeof L === "undefined") {
-
-        console.error("Leaflet жүктелмеген");
-
-        return;
-    }
-
-    adminMap = L.map(
-        "adminLeafletMap"
-    ).setView(
-        [48.0196, 66.9237],
-        5
-    );
-
-    L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-            maxZoom: 19,
-            attribution:
-                "&copy; OpenStreetMap contributors"
-        }
-    ).addTo(adminMap);
-}
-
-function adminClearMapLayers() {
-
-    if (!adminMap) return;
-
-    adminMapLayers.forEach(layer => {
-
-        adminMap.removeLayer(layer);
-    });
-
-    adminMapLayers = [];
-}
-
-async function adminRefreshMap() {
-
-    adminInitializeMap();
-
-    adminClearMapLayers();
-
-    await Promise.allSettled([
-        adminShowIncidentsOnMap(false),
-        adminShowPatrolsOnMap(false)
-    ]);
-}
-
-async function adminShowIncidentsOnMap(clearExisting = true) {
-
-    try {
-
-        adminInitializeMap();
-
-        if (!adminMap) return;
-
-        if (clearExisting) {
-            adminClearMapLayers();
-        }
-
-        const data = await apiRequest(
-            "/admin/map/incidents"
-        );
-
-        const incidents = adminGetItems(data);
-
-        incidents.forEach(incident => {
-
-            const latitude = Number(
-                incident.latitude
-            );
-
-            const longitude = Number(
-                incident.longitude
-            );
-
-            if (
-                !Number.isFinite(latitude) ||
-                !Number.isFinite(longitude)
-            ) {
-                return;
-            }
-
-            const marker = L.marker([
-                latitude,
-                longitude
-            ]).addTo(adminMap);
-
-            const popup = document.createElement("div");
-
-            popup.append(
-                adminElement(
-                    "strong",
-                    "🚨 " + (incident.title || "Оқиға")
-                ),
-                adminElement(
-                    "p",
-                    incident.address || ""
-                )
-            );
-
-            marker.bindPopup(popup);
-
-            adminMapLayers.push(marker);
-        });
-
-    } catch (error) {
-
-        console.error("Оқиғалар картасы:", error);
-    }
-}
-
-async function adminShowPatrolsOnMap(clearExisting = true) {
-
-    try {
-
-        adminInitializeMap();
-
-        if (!adminMap) return;
-
-        if (clearExisting) {
-            adminClearMapLayers();
-        }
-
-        const data = await apiRequest(
-            "/admin/map/patrols"
-        );
-
-        const patrols = adminGetItems(data);
-
-        patrols.forEach(patrol => {
-
-            const latitude = Number(
-                patrol.latitude
-            );
-
-            const longitude = Number(
-                patrol.longitude
-            );
-
-            if (
-                !Number.isFinite(latitude) ||
-                !Number.isFinite(longitude)
-            ) {
-                return;
-            }
-
-            const marker = L.marker([
-                latitude,
-                longitude
-            ]).addTo(adminMap);
-
-            const popup = document.createElement("div");
-
-            popup.append(
-                adminElement(
-                    "strong",
-                    "🚔 " + (patrol.name || "Патруль")
-                ),
-                adminElement(
-                    "p",
-                    patrol.region || ""
-                )
-            );
-
-            marker.bindPopup(popup);
-
-            adminMapLayers.push(marker);
-        });
-
-    } catch (error) {
-
-        console.error("Патрульдер картасы:", error);
-    }
-}
-
-
-/* ============================================
-   RATINGS
-============================================ */
-
-async function adminLoadRatings() {
-
-    try {
-
-        const data = await apiRequest(
-            "/admin/ratings"
-        );
-
-        const ratings = adminGetItems(data);
-
-        adminSetText(
-            "adminAverageRating",
-            Number(data.average ?? 0).toFixed(1)
-        );
-
-        adminSetText(
-            "adminTotalRatings",
-            data.total ?? ratings.length
-        );
-
-        adminSetText(
-            "adminPositiveRatings",
-            data.positive ?? 0
-        );
-
-        const container = document.getElementById(
-            "adminRatingsList"
-        );
-
-        if (!container) return;
-
-        container.replaceChildren();
-
-        if (!ratings.length) {
-
-            container.appendChild(
-                adminElement(
-                    "p",
-                    "Пікірлер әлі жоқ"
-                )
-            );
-
-            return;
-        }
-
-        ratings.forEach(rating => {
-
-            const card = document.createElement("div");
-
-            card.className = "admin-rating-card";
-
-            const name = adminElement(
-                "strong",
-                rating.citizen_name || "Азамат"
-            );
-
-            const stars = adminElement(
-                "div",
-                "⭐".repeat(
-                    Math.max(
-                        0,
-                        Math.min(
-                            5,
-                            Number(rating.rating) || 0
-                        )
-                    )
-                ),
-                "stars"
-            );
-
-            const comment = adminElement(
-                "p",
-                rating.comment || "Пікір қалдырылмаған"
-            );
-
-            const date = adminElement(
-                "small",
-                adminFormatDate(rating.created_at)
-            );
-
-            card.append(
-                name,
-                stars,
-                comment,
-                date
-            );
-
-            container.appendChild(card);
-        });
-
-    } catch (error) {
-
-        console.error("Пікірлер қатесі:", error);
-    }
-}
-
-
-/* ============================================
-   STATISTICS
-============================================ */
-
-async function adminLoadStatistics() {
-
-    try {
-
-        const data = await apiRequest(
-            "/admin/statistics"
-        );
-
-        adminSetText(
-            "adminStatsTotal",
-            data.total ?? 0
-        );
-
-        adminSetText(
-            "adminStatsNew",
-            data.new ?? 0
-        );
-
-        adminSetText(
-            "adminStatsActive",
-            data.active ?? 0
-        );
-
-        adminSetText(
-            "adminStatsCompleted",
-            data.completed ?? 0
-        );
-
-        adminRenderCharts(data);
-
-    } catch (error) {
-
-        console.error("Статистика қатесі:", error);
-    }
-}
-
-function adminRenderCharts(data) {
-
-    if (typeof Chart === "undefined") {
-        return;
-    }
-
-    const incidentsCanvas = document.getElementById(
-        "adminIncidentsChart"
-    );
-
-    if (incidentsCanvas) {
-
-        adminIncidentsChart?.destroy();
-
-        adminIncidentsChart = new Chart(
-            incidentsCanvas,
-            {
-                type: "doughnut",
-
-                data: {
-                    labels: [
-                        "Жаңа",
-                        "Орындалуда",
-                        "Аяқталған"
-                    ],
-
-                    datasets: [{
-                        data: [
-                            data.new ?? 0,
-                            data.active ?? 0,
-                            data.completed ?? 0
-                        ],
-
-                        backgroundColor: [
-                            "#087cff",
-                            "#ffb020",
-                            "#12c784"
-                        ]
-                    }]
-                },
-
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-
-                    plugins: {
-                        legend: {
-                            labels: {
-                                color: "#ffffff"
-                            }
-                        }
-                    }
-                }
-            }
-        );
-    }
-
-    const typesCanvas = document.getElementById(
-        "adminIncidentTypesChart"
-    );
-
-    if (typesCanvas) {
-
-        adminIncidentTypesChart?.destroy();
-
-        const types = data.incident_types || {};
-
-        adminIncidentTypesChart = new Chart(
-            typesCanvas,
-            {
-                type: "bar",
-
-                data: {
-                    labels: Object.keys(types),
-
-                    datasets: [{
-                        label: "Оқиғалар саны",
-                        data: Object.values(types),
-                        backgroundColor: "#087cff"
-                    }]
-                },
-
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-
-                    scales: {
-                        x: {
-                            ticks: {
-                                color: "#ffffff"
-                            }
-                        },
-
-                        y: {
-                            beginAtZero: true,
-
-                            ticks: {
-                                color: "#ffffff"
-                            }
-                        }
-                    },
-
-                    plugins: {
-                        legend: {
-                            labels: {
-                                color: "#ffffff"
-                            }
-                        }
-                    }
-                }
-            }
-        );
-    }
-
-    const monthlyCanvas = document.getElementById(
-        "adminMonthlyChart"
-    );
-
-    if (monthlyCanvas) {
-
-        adminMonthlyChart?.destroy();
-
-        const monthly = data.monthly || [];
-
-        adminMonthlyChart = new Chart(
-            monthlyCanvas,
-            {
-                type: "line",
-
-                data: {
-                    labels: monthly.map(
-                        item => item.month
-                    ),
-
-                    datasets: [{
-                        label: "Өтініштер саны",
-
-                        data: monthly.map(
-                            item => item.count
-                        ),
-
-                        borderColor: "#087cff",
-                        backgroundColor: "#087cff",
-                        tension: 0.3
-                    }]
-                },
-
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-
-                    scales: {
-                        x: {
-                            ticks: {
-                                color: "#ffffff"
-                            }
-                        },
-
-                        y: {
-                            beginAtZero: true,
-
-                            ticks: {
-                                color: "#ffffff"
-                            }
-                        }
-                    },
-
-                    plugins: {
-                        legend: {
-                            labels: {
-                                color: "#ffffff"
-                            }
-                        }
-                    }
-                }
-            }
-        );
-    }
-}
-
-
-/* ============================================
-   AUDIT LOG
-============================================ */
-
-async function adminLoadAudit() {
-
-    const search =
-        document.getElementById(
-            "adminAuditSearch"
-        )?.value || "";
-
-    const action =
-        document.getElementById(
-            "adminAuditAction"
-        )?.value || "";
-
-    const params = new URLSearchParams({
-        search,
-        action,
-        limit: 100
-    });
-
-    try {
-
-        const data = await apiRequest(
-            "/admin/audit?" + params.toString()
-        );
-
-        const items = adminGetItems(data);
-
-        adminClearTable(
-            "adminAuditTable",
-            5,
-            items.length
-                ? ""
-                : "Журнал бос"
-        );
-
-        if (!items.length) return;
-
-        document.getElementById(
-            "adminAuditTable"
-        ).replaceChildren();
-
-        items.forEach(item => {
-
-            adminAppendTableRow(
-                "adminAuditTable",
-                [
-                    item.id,
-                    item.user_name || "Жүйе",
-                    item.action,
-                    item.description,
-                    adminFormatDate(item.created_at)
-                ]
-            );
-        });
-
-    } catch (error) {
-
-        console.error(error);
-
-        adminClearTable(
-            "adminAuditTable",
-            5,
-            "Журналды жүктеу мүмкін болмады"
-        );
-    }
-}
-
-
-/* ============================================
-   PROFILE
-============================================ */
-
-async function adminLoadProfile() {
-
-    try {
-
-        const user = await apiRequest(
-            "/auth/me"
-        );
-
-        adminSetText(
-            "adminProfileName",
-            user.full_name || "Әкімші"
-        );
-
-        adminSetText(
-            "adminProfileFullName",
-            user.full_name || "—"
-        );
-
-        adminSetText(
-            "adminProfileId",
-            user.id ?? "—"
-        );
-
-        adminSetText(
-            "adminProfileEmail",
-            user.email || "—"
-        );
-
-    } catch (error) {
-
-        console.error(error);
-    }
-}
-
-
-/* ============================================
-   FORM EVENTS
-============================================ */
-
-function adminInitializeForms() {
-
-    const userForm = document.getElementById(
-        "adminUserForm"
-    );
-
-    if (userForm) {
-
-        userForm.addEventListener(
-            "submit",
-            adminCreateUser
-        );
-    }
-
-    const patrolForm = document.getElementById(
-        "adminPatrolForm"
-    );
-
-    if (patrolForm) {
-
-        patrolForm.addEventListener(
-            "submit",
-            adminCreatePatrol
-        );
-    }
-
-    const modal = document.getElementById(
-        "adminUserModal"
-    );
-
-    if (modal) {
-
-        modal.addEventListener("click", event => {
-
-            if (event.target === modal) {
-                adminCloseUserModal();
-            }
-        });
-    }
-
-    document.addEventListener("keydown", event => {
-
-        if (event.key === "Escape") {
-            adminCloseUserModal();
-        }
-    });
-}
+window.adminSearchIncidents =
+    adminSearchIncidents;

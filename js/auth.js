@@ -1,412 +1,335 @@
-/* ==========================================
-   QAMQOR 2.0
-   AUTHENTICATION SYSTEM
-========================================== */
+
+"use strict";
+
+/* =====================================
+   QAMQOR 2.0 — AUTH.JS
+   FastAPI + Cookie Session
+===================================== */
 
 const API_URL = "/api";
 
 const ROLE_PAGES = {
-    citizen: "citizen.html",
-    operator: "operator.html",
-    police: "police.html",
-    admin: "admin.html"
+    citizen: "/citizen.html",
+    operator: "/operator.html",
+    police: "/police.html",
+    admin: "/admin.html"
 };
 
-/* ==========================================
-   ХАБАРЛАМА КӨРСЕТУ
-========================================== */
+const ROLE_NAMES = {
+    citizen: "Азамат",
+    operator: "102 операторы",
+    police: "Патруль",
+    admin: "Әкімші"
+};
 
-function showMessage(message, type = "error", form = "login") {
+let currentQamqorUser = null;
+let authBusy = false;
 
-    const elementId =
-        form === "register" ? "registerError" : "loginError";
+// API
+async function apiRequest(endpoint, options = {}) {
+    const {
+        method = "GET",
+        body,
+        headers = {},
+        ...rest
+    } = options;
 
-    const element = document.getElementById(elementId);
+    const isFormData = body instanceof FormData;
 
-    if (!element) {
-        console.log(message);
-        return;
+    const requestHeaders = { ...headers };
+
+    if (body != null && !isFormData &&
+        !requestHeaders["Content-Type"]) {
+        requestHeaders["Content-Type"] = "application/json";
     }
 
-    element.textContent = message;
+    const url = endpoint.startsWith("/api/")
+        ? endpoint
+        : `${API_URL}/${endpoint.replace(/^\/+/, "")}`;
 
-    element.style.color =
-        type === "success" ? "#27c97b" : "#ff4057";
-}
-
-/* ==========================================
-   ФОРМАЛАРДЫ АУЫСТЫРУ
-========================================== */
-
-function showRegister() {
-
-    const loginForm = document.getElementById("loginForm");
-    const registerForm = document.getElementById("registerForm");
-
-    if (!loginForm || !registerForm) return;
-
-    loginForm.hidden = true;
-    loginForm.style.display = "none";
-
-    registerForm.hidden = false;
-    registerForm.style.display = "block";
-
-    showMessage("", "error", "register");
-}
-
-function showLogin() {
-
-    const loginForm = document.getElementById("loginForm");
-    const registerForm = document.getElementById("registerForm");
-
-    if (!loginForm || !registerForm) return;
-
-    registerForm.hidden = true;
-    registerForm.style.display = "none";
-
-    loginForm.hidden = false;
-    loginForm.style.display = "block";
-
-    showMessage("");
-}
-
-/* ==========================================
-   API СҰРАНЫСЫ
-========================================== */
-
-async function apiRequest(endpoint, options = {}) {
-
-    const response = await fetch(API_URL + endpoint, {
-
-        ...options,
-
-        credentials: "include",
-
-        headers: {
-            "Content-Type": "application/json",
-            ...(options.headers || {})
-        }
-
-    });
-
-    let data = {};
+    let response;
 
     try {
-        data = await response.json();
+        response = await fetch(url, {
+            ...rest,
+            method,
+            credentials: "same-origin",
+            headers: requestHeaders,
+            ...(body == null ? {} : {
+                body: isFormData
+                    ? body
+                    : typeof body === "string"
+                        ? body
+                        : JSON.stringify(body)
+            })
+        });
     } catch {
-        // Сервер JSON қайтармаған жағдайда
+        throw new Error("FastAPI серверімен байланыс жоқ");
     }
 
+    const type = response.headers.get("content-type") || "";
+
+    const data = type.includes("application/json")
+        ? await response.json()
+        : await response.text();
+
     if (!response.ok) {
+    console.error("QAMQOR API ҚАТЕСІ", {
+    url,
+    method,
+    status: response.status,
+    response: data
+});
 
-        let errorMessage = "Сервер қатесі: " + response.status;
 
-        if (typeof data.detail === "string") {
-            errorMessage = data.detail;
+
+        let message = `HTTP ${response.status}`;
+
+        if (typeof data?.detail === "string") {
+            message = data.detail;
+        } else if (Array.isArray(data?.detail)) {
+            message = data.detail.map(x => x.msg).join("; ");
+        } else if (typeof data?.message === "string") {
+            message = data.message;
         }
 
-        throw new Error(errorMessage);
+        throw new Error(message);
     }
 
     return data;
 }
 
-/* ==========================================
-   ЖҮЙЕГЕ КІРУ
-========================================== */
+// Пайдаланушыны тексеру
+async function getCurrentUser() {
+    const data = await apiRequest("/auth/me");
+    currentQamqorUser = data.user || data;
+    return currentQamqorUser;
+}
 
-async function login() {
-
-    const emailInput = document.getElementById("loginEmail");
-    const passwordInput = document.getElementById("loginPassword");
-
-    if (!emailInput || !passwordInput) return;
-
-    const email = emailInput.value.trim().toLowerCase();
-    const password = passwordInput.value;
-
-    if (!email || !password) {
-        showMessage("Email және құпиясөзді енгізіңіз!");
-        return;
-    }
-
-    showMessage("");
-
-    try {
-
-        const data = await apiRequest("/auth/login", {
-
-            method: "POST",
-
-            body: JSON.stringify({
-                email: email,
-                password: password
-            })
-
-        });
-
-        if (!ROLE_PAGES[data.role]) {
-            throw new Error("Белгісіз пайдаланушы рөлі!");
+// Жүйеге кіру
+async function login(email, password) {
+    const data = await apiRequest("/auth/login", {
+        method: "POST",
+        body: {
+            email: email.trim(),
+            password
         }
+    });
 
-        window.location.href = ROLE_PAGES[data.role];
+    const user = data.user;
 
-    } catch (error) {
-
-        showMessage(error.message);
+    if (!user || !ROLE_PAGES[user.role]) {
+        throw new Error("Пайдаланушы рөлі анықталмады");
     }
+
+    currentQamqorUser = user;
+    window.location.assign(ROLE_PAGES[user.role]);
+    return data;
 }
 
-/* ==========================================
-   ТІРКЕЛУ
-========================================== */
+// Тіркелу
+async function register(fullName, email, phone, password) {
+    const data = await apiRequest("/auth/register", {
+        method: "POST",
+        body: {
+            full_name: fullName.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            password
+        }
+    });
 
-async function register() {
+    const user = data.user;
 
-    const name = document
-        .getElementById("registerName")
-        .value.trim();
-
-    const email = document
-        .getElementById("registerEmail")
-        .value.trim()
-        .toLowerCase();
-
-    const phone = document
-        .getElementById("registerPhone")
-        .value.trim();
-
-    const password = document
-        .getElementById("registerPassword")
-        .value;
-
-    if (!name || !email || !password) {
-
-        showMessage(
-            "Міндетті жолдарды толтырыңыз!",
-            "error",
-            "register"
-        );
-
-        return;
+    if (!user || user.role !== "citizen") {
+        throw new Error("Тіркелген азаматтың рөлі анықталмады");
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-
-        showMessage(
-            "Email дұрыс енгізілмеген!",
-            "error",
-            "register"
-        );
-
-        return;
-    }
-
-    if (password.length < 8) {
-
-        showMessage(
-            "Құпиясөз кемінде 8 таңба болуы керек!",
-            "error",
-            "register"
-        );
-
-        return;
-    }
-
-    showMessage("", "error", "register");
-
-    try {
-
-        await apiRequest("/auth/register", {
-
-            method: "POST",
-
-            body: JSON.stringify({
-                full_name: name,
-                email: email,
-                phone: phone,
-                password: password
-            })
-
-        });
-
-        showLogin();
-
-        document.getElementById("loginEmail").value = email;
-
-        showMessage(
-            "Тіркелу сәтті аяқталды! Енді жүйеге кіріңіз.",
-            "success"
-        );
-
-    } catch (error) {
-
-        showMessage(
-            error.message,
-            "error",
-            "register"
-        );
-    }
+    currentQamqorUser = user;
+    window.location.assign("/citizen.html");
+    return data;
 }
 
-/* ==========================================
-   ДЕМО АККАУНТТАР
-========================================== */
-
+// Демо кіру
 async function demoLogin(role) {
-
     if (!ROLE_PAGES[role]) {
-
-        showMessage("Рөл дұрыс таңдалмаған!");
-        return;
+        throw new Error("Белгісіз рөл");
     }
 
-    showMessage("");
+    if (authBusy) return;
+    authBusy = true;
+
+    const errorBox = document.getElementById("loginError");
+    if (errorBox) errorBox.textContent = "";
 
     try {
-
         const data = await apiRequest("/auth/demo-login", {
-
             method: "POST",
-
-            body: JSON.stringify({
-                role: role
-            })
-
+            body: { role }
         });
 
-        if (data.role !== role) {
-
-            throw new Error("Рөлге кіруге рұқсат жоқ!");
+        if (!data.user || data.user.role !== role) {
+            throw new Error("Сервер дұрыс рөл қайтармады");
         }
 
-        window.location.href = ROLE_PAGES[role];
+        currentQamqorUser = data.user;
+        window.location.assign(ROLE_PAGES[role]);
+        return data;
 
     } catch (error) {
-
-        showMessage(
-            "Демо кіру қатесі: " + error.message
-        );
+        if (errorBox) {
+            errorBox.textContent = "Демо кіру қатесі: " + error.message;
+        } else {
+            alert(error.message);
+        }
+    } finally {
+        authBusy = false;
     }
 }
 
-/* ==========================================
-   ПАЙДАЛАНУШЫНЫ ТЕКСЕРУ
-========================================== */
-
+// Құқықты тексеру
 async function checkAuth(allowedRoles = []) {
-
     try {
+        const user = await getCurrentUser();
 
-        const user = await apiRequest("/auth/me");
-
-        if (
-            allowedRoles.length > 0 &&
-            !allowedRoles.includes(user.role)
-        ) {
-
-            window.location.replace("index.html");
+        if (allowedRoles.length &&
+            !allowedRoles.includes(user.role)) {
+            window.location.replace(ROLE_PAGES[user.role] || "/");
             return null;
         }
 
         return user;
-
-    } catch (error) {
-
-        console.error("Авторизация қатесі:", error);
-
-        window.location.replace("index.html");
-
+    } catch {
+        window.location.replace("/");
         return null;
     }
 }
 
-/* ==========================================
-   ЖҮЙЕДЕН ШЫҒУ
-========================================== */
-
+// Шығу
 async function logout() {
-
     try {
-
         await apiRequest("/auth/logout", {
             method: "POST"
         });
-
-        window.location.replace("index.html");
-
-    } catch (error) {
-
-        alert(
-            "Жүйеден шығу қатесі: " + error.message
-        );
+    } finally {
+        currentQamqorUser = null;
+        window.location.replace("/");
     }
 }
 
-/* ==========================================
-   БАТЫРМАЛАРДЫ ҚОСУ
-========================================== */
+function getRoleName(role) {
+    return ROLE_NAMES[role] || role;
+}
 
+function getRolePage(role) {
+    return ROLE_PAGES[role] || "/";
+}
+
+// Кіру формасы
+async function handleLogin(event) {
+    event?.preventDefault();
+
+    if (authBusy) return;
+    authBusy = true;
+
+    const form = document.getElementById("loginFormElement");
+    const button = form?.querySelector('button[type="submit"]');
+    const errorBox = document.getElementById("loginError");
+
+    if (button) button.disabled = true;
+    if (errorBox) errorBox.textContent = "";
+
+    try {
+        const email = document.getElementById("loginEmail").value.trim();
+        const password = document.getElementById("loginPassword").value;
+
+        if (!email || !password) {
+            throw new Error("Email мен құпиясөзді енгізіңіз");
+        }
+
+        await login(email, password);
+    } catch (error) {
+        if (errorBox) errorBox.textContent = error.message;
+    } finally {
+        authBusy = false;
+        if (button) button.disabled = false;
+    }
+}
+
+// Тіркелу формасы
+async function handleRegister(event) {
+    event?.preventDefault();
+
+    if (authBusy) return;
+    authBusy = true;
+
+    const form = document.getElementById("registerFormElement");
+    const button = form?.querySelector('button[type="submit"]');
+    const errorBox = document.getElementById("registerError");
+
+    if (button) button.disabled = true;
+    if (errorBox) errorBox.textContent = "";
+
+    try {
+        const fullName = document.getElementById("registerName").value.trim();
+        const email = document.getElementById("registerEmail").value.trim();
+        const phone = document.getElementById("registerPhone").value.trim();
+        const password = document.getElementById("registerPassword").value;
+
+        if (fullName.length < 3) {
+            throw new Error("Аты-жөні кемінде 3 таңба болуы керек");
+        }
+
+        if (password.length < 8) {
+            throw new Error("Құпиясөз кемінде 8 таңба болуы керек");
+        }
+
+        await register(fullName, email, phone, password);
+    } catch (error) {
+        if (errorBox) errorBox.textContent = error.message;
+    } finally {
+        authBusy = false;
+        if (button) button.disabled = false;
+    }
+}
+
+// HTML-мен байланыстыру
 document.addEventListener("DOMContentLoaded", () => {
+    const loginSection = document.getElementById("loginForm");
+    const registerSection = document.getElementById("registerForm");
 
-    /* Кіру формасы */
-
-    const loginFormElement =
-        document.getElementById("loginFormElement");
-
-    if (loginFormElement) {
-
-        loginFormElement.addEventListener("submit", async (event) => {
-
+    document.getElementById("showRegister")
+        ?.addEventListener("click", event => {
             event.preventDefault();
-
-            await login();
+            if (loginSection) loginSection.hidden = true;
+            if (registerSection) registerSection.hidden = false;
         });
-    }
 
-    /* Тіркелу формасы */
-
-    const registerFormElement =
-        document.getElementById("registerFormElement");
-
-    if (registerFormElement) {
-
-        registerFormElement.addEventListener("submit", async (event) => {
-
+    document.getElementById("showLogin")
+        ?.addEventListener("click", event => {
             event.preventDefault();
-
-            await register();
+            if (registerSection) registerSection.hidden = true;
+            if (loginSection) loginSection.hidden = false;
         });
-    }
 
-    /* Тіркелу бетіне ауысу */
+    const loginForm = document.getElementById("loginFormElement");
+    const registerForm = document.getElementById("registerFormElement");
 
-    const showRegisterLink =
-        document.getElementById("showRegister");
+    if (loginForm) loginForm.onsubmit = handleLogin;
+    if (registerForm) registerForm.onsubmit = handleRegister;
+});
 
-    if (showRegisterLink) {
-
-        showRegisterLink.addEventListener("click", (event) => {
-
-            event.preventDefault();
-
-            showRegister();
-        });
-    }
-
-    /* Кіру бетіне қайту */
-
-    const showLoginLink =
-        document.getElementById("showLogin");
-
-    if (showLoginLink) {
-
-        showLoginLink.addEventListener("click", (event) => {
-
-            event.preventDefault();
-
-            showLogin();
-        });
-    }
-
+// Басқа JS файлдарына қолжетімді ету
+Object.assign(window, {
+    apiRequest,
+    getCurrentUser,
+    login,
+    register,
+    demoLogin,
+    checkAuth,
+    logout,
+    handleLogin,
+    handleRegister,
+    getRoleName,
+    getRolePage
 });

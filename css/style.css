@@ -2884,3 +2884,230 @@ body:has(.operator-section) .operator-actions button {
         flex-direction: column;
     }
 }
+/* ==========================================
+   QAMQOR 2.0 — CITIZEN LAYOUT FIX
+   ========================================== */
+
+body:has(.citizen-section) {
+    margin: 0;
+    overflow-x: hidden;
+    background: #07111f;
+}
+
+/* Сол жақ мәзір */
+body:has(.citizen-section) .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 270px;
+    height: 100vh;
+    padding: 24px 16px;
+    background: #132b42;
+    overflow-y: auto;
+    z-index: 100;
+    box-sizing: border-box;
+}
+
+/* Негізгі мазмұн */
+body:has(.citizen-section) .main-content,
+body:has(.citizen-section) .dashboard-main {
+    margin-left: 270px;
+    width: calc(100% - 270px);
+    min-width: 0;
+    min-height: 100vh;
+    padding: 25px 30px;
+    box-sizing: border-box;
+}
+
+/* Бөлімдер */
+body:has(.citizen-section) .citizen-section {
+    width: 100%;
+    min-width: 0;
+}
+
+/* Форма */
+body:has(.citizen-section) .dashboard-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    width: 100%;
+}
+
+body:has(.citizen-section) .form-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+body:has(.citizen-section) input,
+body:has(.citizen-section) select,
+body:has(.citizen-section) textarea {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* Карточкалар */
+body:has(.citizen-section) .card,
+body:has(.citizen-section) .request-card {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+/* Батырмалар */
+body:has(.citizen-section) button {
+    cursor: pointer;
+}
+
+/* Планшет */
+@media (max-width: 900px) {
+    body:has(.citizen-section) .sidebar {
+        width: 210px;
+        display: block;
+    }
+
+    body:has(.citizen-section) .main-content,
+    body:has(.citizen-section) .dashboard-main {
+        margin-left: 210px;
+        width: calc(100% - 210px);
+        padding: 20px;
+    }
+
+    body:has(.citizen-section) .form-two {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Телефон */
+@media (max-width: 600px) {
+    body:has(.citizen-section) .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+    }
+
+    body:has(.citizen-section) .main-content,
+    body:has(.citizen-section) .dashboard-main {
+        margin-left: 0;
+        width: 100%;
+        padding: 15px;
+    }
+}
+#loginForm[hidden],
+#registerForm[hidden] {
+    display: none !important;
+}
+
+#loginError,
+#registerError {
+    color: #ff7070;
+    margin-top: 12px;
+    font-size: 14px;
+}
+
+.main-login-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   QAMQOR 2.0 — ПАТРУЛЬ ДИЗАЙНЫН ТҮЗЕТУ
+========================================= */
+
+body:has(.police-layout) {
+    margin: 0;
+}
+
+/* Сол жақ мәзір */
+.police-layout .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 270px;
+    height: 100vh;
+    padding: 24px 16px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    background: #091b2c;
+    border-right: 1px solid #213d59;
+    z-index: 100;
+}
+
+/* Мәзір батырмалары */
+.police-layout .sidebar button,
+.police-layout .sidebar-menu button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    margin: 5px 0;
+    padding: 11px 13px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #d8e7f7;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.police-layout .sidebar button:hover,
+.police-layout .sidebar-menu button:hover {
+    background: #183854;
+}
+
+.police-layout .sidebar button.active,
+.police-layout .sidebar-menu button.active {
+    background: #1268d6;
+    color: white;
+    font-weight: 600;
+}
+
+/* Негізгі контент */
+.police-layout .main-content,
+.police-layout .dashboard-main {
+    margin-left: 270px !important;
+    width: calc(100% - 270px) !important;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 24px;
+}
+
+/* Карточкалар */
+.police-layout .stat-card,
+.police-layout .dashboard-card {
+    min-width: 0;
+    border: 1px solid #204260;
+    border-radius: 14px;
+}
+
+/* Телефонға бейімдеу */
+@media (max-width: 768px) {
+    .police-layout .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+    }
+
+    .police-layout .main-content,
+    .police-layout .dashboard-main {
+        margin-left: 0 !important;
+        width: 100% !important;
+        padding: 16px;
+    }
+}
+#loginForm[hidden],
+#registerForm[hidden] {
+    display: none !important;
+}
+
+#loginError,
+#registerError {
+    color: #ff5c70;
+    margin: 12px 0;
+    font-size: 14px;
+}
