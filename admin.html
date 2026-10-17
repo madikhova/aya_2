@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="kk">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>QAMQOR 2.0 | Әкімші панелі</title>
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    >
+
+    <style>
+        /* =====================================
+           ADMIN PANEL
+        ===================================== */
+
+        .admin-section {
+            display: none;
+        }
+
+        .admin-section.active {
+            display: block;
+        }
+
+        .admin-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        .admin-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .admin-actions button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 9px;
+            background: #087cff;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .admin-actions button:hover {
+            opacity: 0.88;
+        }
+
+        .admin-actions .success {
+            background: #12c784;
+            color: #071426;
+        }
+
+        .admin-actions .danger {
+            background: #ff455c;
+        }
+
+        .admin-actions .warning {
+            background: #ffb020;
+            color: #071426;
+        }
+
+        .admin-filter-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .admin-filter-row input,
+        .admin-filter-row select {
+            flex: 1;
+            min-width: 180px;
+        }
+
+        .admin-status {
+            padding: 14px 18px;
+            border: 1px solid #28415e;
+            background: #102741;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            color: #c7dcf5;
+        }
+
+        .admin-status-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #12c784;
+            margin-right: 8px;
+        }
+
+        .admin-card {
+            padding: 22px;
+            background: #0b1e35;
+            border: 1px solid #28415e;
+            border-radius: 14px;
+        }
+
+        .admin-card h3 {
+            margin-bottom: 15px;
+        }
+
+        .admin-card p {
+            color: #b9cce4;
+            line-height: 1.7;
+        }
+
+        .admin-map {
+            height: 500px;
+            width: 100%;
+            background: #102741;
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        .admin-profile-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            padding: 15px 0;
+            border-bottom: 1px solid #28415e;
+        }
+
+        .admin-profile-row span:first-child {
+            color: #94a9c4;
+        }
+
+        .admin-profile-row span:last-child {
+            font-weight: 600;
+            text-align: right;
+        }
+
+        .admin-rating-card {
+            padding: 18px;
+            background: #102741;
+            border: 1px solid #28415e;
+            border-radius: 12px;
+            margin-bottom: 12px;
+        }
+
+        .admin-rating-card .stars {
+            color: #ffb020;
+            font-size: 22px;
+            margin: 10px 0;
+        }
+
+        .admin-notice {
+            background: #102741;
+            border: 1px solid #28415e;
+            border-radius: 10px;
+            padding: 16px;
+            line-height: 1.7;
+            color: #c7dcf5;
+            margin-bottom: 20px;
+        }
+
+        .admin-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .admin-modal.active {
+            display: flex;
+        }
+
+        .admin-modal-content {
+            background: #0b1e35;
+            border: 1px solid #28415e;
+            border-radius: 16px;
+            padding: 30px;
+            width: 100%;
+            max-width: 520px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .admin-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 22px;
+        }
+
+        .admin-modal-close {
+            border: none;
+            background: #ff455c;
+            color: white;
+            border-radius: 8px;
+            padding: 8px 12px;
+            cursor: pointer;
+        }
+
+        .admin-chart-container {
+            position: relative;
+            height: 320px;
+            margin-top: 20px;
+        }
+
+        .admin-empty {
+            text-align: center;
+            color: #94a9c4;
+            padding: 30px;
+        }
+
+        .admin-system-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 20px;
+            background: #123b32;
+            color: #57e5ae;
+            font-size: 13px;
+        }
+
+        @media (max-width: 950px) {
+            .admin-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .admin-map {
+                height: 350px;
+            }
+
+            .admin-profile-row {
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .admin-modal-content {
+                padding: 20px;
+            }
+        }
+    </style>
+
+</head>
+
+<body>
+
+<div class="app-layout">
+
+    <!-- =====================================
+         SIDEBAR
+    ====================================== -->
+
+    <aside class="sidebar">
+
+        <div class="sidebar-logo">
+            🛡️ QAMQOR <span>2.0</span>
+        </div>
+
+        <div style="
+            text-align:center;
+            color:#94a9c4;
+            margin-bottom:25px;
+            font-size:13px;
+        ">
+            ⚙️ Жүйе әкімшісі
+        </div>
+
+        <nav class="sidebar-menu">
+
+            <button
+                class="active"
+                onclick="showAdminSection('dashboard', this)"
+            >
+                📊 Басқару тақтасы
+            </button>
+
+            <button
+                onclick="showAdminSection('users', this)"
+            >
+                👥 Пайдаланушылар
+            </button>
+
+            <button
+                onclick="showAdminSection('operators', this)"
+            >
+                🎧 Операторлар
+            </button>
+
+            <button
+                onclick="showAdminSection('patrols', this)"
+            >
+                🚔 Патрульдер
+            </button>
+
+            <button
+                onclick="showAdminSection('incidents', this)"
+            >
+                🚨 Барлық өтініштер
+            </button>
+
+            <button
+                onclick="showAdminSection('adminMapSection', this)"
+            >
+                🗺️ Жүйе картасы
+            </button>
+
+            <button
+                onclick="showAdminSection('ratings', this)"
+            >
+                ⭐ Пікірлер мен бағалар
+            </button>
+
+            <button
+                onclick="showAdminSection('statistics', this)"
+            >
+                📈 Статистика
+            </button>
+
+            <button
+                onclick="showAdminSection('audit', this)"
+            >
+                📋 Жүйе журналы
+            </button>
+
+            <button
+                onclick="showAdminSection('profile', this)"
+            >
+                👤 Менің профилім
+            </button>
+
+            <button onclick="logout()">
+                🚪 Жүйеден шығу
+            </button>
+
+        </nav>
+
+    </aside>
+
+    <!-- =====================================
+         MAIN CONTENT
+    ====================================== -->
+
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+
+        <header class="topbar">
+
+            <div>
+
+                <strong>
+                    🛡️ QAMQOR 2.0
+                </strong>
+
+                <p style="
+                    color:#94a9c4;
+                    font-size:12px;
+                    margin-top:5px;
+                ">
+                    Әкімшілік басқару орталығы
+                </p>
+
+            </div>
+
+            <div>
+
+                <span id="adminConnectionStatus">
+                    🔴 Қосылуда...
+                </span>
+
+                &nbsp;&nbsp; 🔔
+
+                <span id="adminNotifications">
+                    0
+                </span>
+
+                &nbsp;&nbsp; ⚙️
+
+                <span id="adminName">
+                    Әкімші
+                </span>
+
+            </div>
+
+        </header>
+
+        <!-- =====================================
+             DASHBOARD
+        ====================================== -->
+
+        <section
+            id="dashboard"
+            class="admin-section active"
+        >
+
+            <div class="page-title">
+
+                <h1>📊 Әкімшінің басқару тақтасы</h1>
+
+                <p>
+                    QAMQOR 2.0 жүйесінің жалпы жағдайы
+                    және негізгі көрсеткіштері.
+                </p>
+
+            </div>
+
+            <div class="admin-status">
+
+                <span class="admin-status-dot"></span>
+
+                Жүйе мәртебесі:
+
+                <strong id="adminSystemStatus">
+                    Тексерілуде...
+                </strong>
+
+            </div>
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+
+                    <div class="icon">👥</div>
+
+                    <h3>Пайдаланушылар</h3>
+
+                    <div
+                        class="number"
+                        id="adminTotalUsers"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+                <div class="stat-card">
+
+                    <div class="icon">🎧</div>
+
+                    <h3>Операторлар</h3>
+
+                    <div
+                        class="number"
+                        id="adminTotalOperators"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+                <div class="stat-card">
+
+                    <div class="icon">🚔</div>
+
+                    <h3>Патрульдер</h3>
+
+                    <div
+                        class="number"
+                        id="adminTotalPatrols"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+                <div class="stat-card">
+
+                    <div class="icon">🚨</div>
+
+                    <h3>Барлық өтініштер</h3>
+
+                    <div
+                        class="number"
+                        id="adminTotalIncidents"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="admin-grid">
+
+                <div class="card">
+
+                    <h3>🚨 Соңғы өтініштер</h3>
+
+                    <div
+                        id="adminLatestIncidents"
+                        style="margin-top:20px;"
+                    >
+                        Деректер жүктелуде...
+                    </div>
+
+                    <button
+                        class="btn btn-primary"
+                        style="margin-top:20px;"
+                        onclick="showAdminSection('incidents')"
+                    >
+                        Барлық өтініштер
+                    </button>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>📡 Жүйенің жағдайы</h3>
+
+                    <div
+                        id="adminSystemHealth"
+                        style="margin-top:20px;"
+                    >
+                        Жүйе тексерілуде...
+                    </div>
+
+                    <button
+                        class="btn btn-primary"
+                        style="margin-top:20px;"
+                        onclick="adminRefreshDashboard()"
+                    >
+                        🔄 Жаңарту
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div
+                class="admin-notice"
+                style="margin-top:20px;"
+            >
+                ℹ️ Әкімші пайдаланушыларды,
+                операторларды және патрульдерді
+                басқара алады. Барлық өзгерістер
+                серверде тексеріліп, жүйе журналында
+                тіркелуі тиіс.
+            </div>
+
+        </section>
+
+        <!-- =====================================
+             USERS
+        ====================================== -->
+
+        <section
+            id="users"
+            class="admin-section"
+        >
+
+            <div class="page-title">
+
+                <h1>👥 Пайдаланушыларды басқару</h1>
+
+                <p>
+                    Жүйеде тіркелген пайдаланушылар
+                    және олардың рөлдері.
+                </p>
+
+            </div>
+
+            <div class="card">
+
+                <div class="admin-filter-row">
+
+                    <input
+                        type="search"
+                        id="adminUserSearch"
+                        class="form-control"
+                        placeholder="🔎 Аты-жөні немесе email..."
+                        oninput="adminLoadUsers()"
+                    >
+
+                    <select
+                        id="adminUserRoleFilter"
+                        class="form-control"
+                        onchange="adminLoadUsers()"
+                    >
+
+                        <option value="">
+                            Барлық рөлдер
+                        </option>
+
+                        <option value="citizen">
+                            Азамат
+                        </option>
+
+                        <option value="operator">
+                            Оператор
+                        </option>
+
+                        <option value="police">
+                            Патруль
+                        </option>
+
+                        <option value="admin">
+                            Әкімші
+                        </option>
+
+                    </select>
+
+                    <select
+                        id="adminUserStatusFilter"
+                        class="form-control"
+                        onchange="adminLoadUsers()"
+                    >
+
+                        <option value="">
+                            Барлық мәртебелер
+                        </option>
+
+                        <option value="active">
+                            Белсенді
+                        </option>
+
+                        <option value="blocked">
+                            Бұғатталған
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div class="admin-actions"
+                     style="margin-bottom:20px;">
+
+                    <button onclick="adminOpenUserModal()">
+                        ➕ Пайдаланушы қосу
+                    </button>
+
+                    <button onclick="adminLoadUsers()">
+                        🔄 Жаңарту
+                    </button>
+
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+
+                            <tr>
+                                <th>ID</th>
+                                <th>Аты-жөні</th>
+                                <th>Email</th>
+                                <th>Рөлі</th>
+                                <th>Мәртебесі</th>
+                                <th>Тіркелген күні</th>
+                                <th>Әрекет</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="adminUsersTable">
+
+                            <tr>
+                                <td colspan="7">
+                                    Пайдаланушылар жүктелуде...
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <div
+                    id="adminUsersPagination"
+                    style="margin-top:20px;"
+                ></div>
+
+            </div>
+
+        </section>
+
+        <!-- =====================================
+             OPERATORS
+        ====================================== -->
+
+        <section
+            id="operators"
+            class="admin-section"
+        >
+
+            <div class="page-title">
+
+                <h1>🎧 Операторларды басқару</h1>
+
+                <p>
+                    102 операторларының тізімі
+                    және жұмыс мәртебелері.
+                </p>
+
+            </div>
+
+            <div class="card">
+
+                <div class="admin-actions"
+                     style="margin-bottom:20px;">
+
+                    <button
+                        onclick="adminOpenUserModal('operator')"
+                    >
+                        ➕ Оператор қосу
+                    </button>
+
+                    <button onclick="adminLoadOperators()">
+                        🔄 Жаңарту
+                    </button>
+
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+
+                            <tr>
+                                <th>ID</th>
+                                <th>Аты-жөні</th>
+                                <th>Email</th>
+                                <th>Мәртебесі</th>
+                                <th>Шақыртулар саны</th>
+                                <th>Әрекет</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="adminOperatorsTable">
+
+                            <tr>
+                                <td colspan="6">
+                                    Операторлар жүктелуде...
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- =====================================
+             PATROLS
+        ====================================== -->
+
+        <section
+            id="patrols"
+            class="admin-section"
+        >
+
+            <div class="page-title">
+
+                <h1>🚔 Патрульдерді басқару</h1>
+
+                <p>
+                    Патрульдік топтар және олардың
+                    ағымдағы жағдайы.
+                </p>
+
+            </div>
+
+            <div class="admin-grid">
+
+                <div class="card">
+
+                    <h3>➕ Жаңа патруль</h3>
+
+                    <form
+                        id="adminPatrolForm"
+                        style="margin-top:20px;"
+                    >
+
+                        <div class="form-group">
+
+                            <label for="adminPatrolName">
+                                Патруль атауы
+                            </label>
+
+                            <input
+                                type="text"
+                                id="adminPatrolName"
+                                class="form-control"
+                                placeholder="Мысалы: Патруль №1"
+                                required
+                            >
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="adminPatrolRegion">
+                                Аймақ
+                            </label>
+
+                            <input
+                                type="text"
+                                id="adminPatrolRegion"
+                                class="form-control"
+                                placeholder="Мысалы: Алматы"
+                                required
+                            >
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="adminPatrolOfficer">
+                                Қызметкер
+                            </label>
+
+                            <select
+                                id="adminPatrolOfficer"
+                                class="form-control"
+                                required
+                            >
+
+                                <option value="">
+                                    Қызметкерді таңдаңыз
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="adminPatrolStatus">
+                                Мәртебесі
+                            </label>
+
+                            <select
+                                id="adminPatrolStatus"
+                                class="form-control"
+                            >
+
+                                <option value="available">
+                                    Қолжетімді
+                                </option>
+
+                                <option value="busy">
+                                    Тапсырмада
+                                </option>
+
+                                <option value="offline">
+                                    Офлайн
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                        <button
+                            type="submit"
+                            class="btn btn-primary"
+                        >
+                            🚔 Патрульді қосу
+                        </button>
+
+                    </form>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>📊 Патрульдердің жағдайы</h3>
+
+                    <div
+                        id="adminPatrolSummary"
+                        style="margin-top:20px;"
+                    >
+                        Деректер жүктелуде...
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div
+                class="card"
+                style="margin-top:20px;"
+            >
+
+                <h3>🚔 Барлық патрульдер</h3>
+
+                <div
+                    class="table-container"
+                    style="margin-top:20px;"
+                >
+
+                    <table>
+
+                        <thead>
+
+                            <tr>
+                                <th>ID</th>
+                                <th>Патруль</th>
+                                <th>Аймақ</th>
+                                <th>Қызметкер</th>
+                                <th>Мәртебесі</th>
+                                <th>Әрекет</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="adminPatrolsTable">
+
+                            <tr>
+                                <td colspan="6">
+                                    Патрульдер жүктелуде...
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- =====================================
+             INCIDENTS
+        ====================================== -->
+
+        <section
+            id="incidents"
+            class="admin-section"
+        >
+
+            <div class="page-title">
+
+                <h1>🚨 Барлық өтініштер</h1>
+
+                <p>
+                    Жүйеге тіркелген оқиғаларды
+                    бақылау және талдау.
+                </p>
+
+            </div>
+
+            <div class="card">
+
+                <div class="admin-filter-row">
+
+                    <input
+                        type="search"
+                        id="adminIncidentSearch"
+                        class="form-control"
+                        placeholder="🔎 Өтінішті іздеу..."
+                        oninput="adminLoadIncidents()"
+                    >
+
+                    <select
+                        id="adminIncidentStatus"
+                        class="form-control"
+                        onchange="adminLoadIncidents()"
+                    >
+
+                        <option value="">
+                            Барлық мәртебелер
+                        </option>
+
+                        <option value="new">
+                            Жаңа
+                        </option>
+
+                        <option value="active">
+                            Орындалуда
+                        </option>
+
+                        <option value="success">
+                            Аяқталған
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+
+                            <tr>
+                                <th>ID</th>
+                                <th>Оқиға</th>
+                                <th>Азамат</th>
+                                <th>Мекенжай</th>
+                                <th>Күні</th>
+                                <th>Мәртебесі</th>
+                                <th>Әрекет</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="adminIncidentsTable">
+
+                            <tr>
+                                <td colspan="7">
+                                    Өтініштер жүктелуде...
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <div
+                    id="adminIncidentsPagination"
+                    style="margin-top:20px;"
+                ></div>
+
+            </div>
+
+        </section>
+
+        <!-- =====================================
+             MAP
+        ====================================== -->
+
+        <section
+            id="adminMapSection"
+            class="admin-section"
+        >
+
+            <div class="page-title">
+
+                <h1>🗺️ Жүйе картасы</h1>
+
+                <p>
+                    Оқиғалар мен патрульдердің
+                    орналасқан жерлерін көрсету.
+                </p>
+
+            </div>
+
+            <div class="card">
+
+                <div
+                    id="adminLeafletMap"
+                    class="admin-map"
+                ></div>
+
+                <div class="admin-actions">
+
+                    <button onclick="adminRefreshMap()">
+                        🔄 Картаны жаңарту
+                    </button>
+
+                    <button onclick="adminShowIncidentsOnMap()">
+                        🚨 Оқиғалар
+                    </button>
+
+                    <button onclick="adminShowPatrolsOnMap()">
+                        🚔 Патрульдер
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div
+                class="admin-notice"
+                style="margin-top:20px;"
+            >
+                🔒 Картадағы оқиғалар мен патрульдердің
+                координаттары тек рұқсаты бар
+                пайдаланушыларға көрсетілуі тиіс.
+            </div>
+
+        </section>
+
+        <!-- =====================================
+             RATINGS
+        ====================================== -->
+
+        <section
+            id="ratings"
+            class="admin-section"
+        >
+
+            <div class="page-title">
+
+                <h1>⭐ Пікірлер мен бағалар</h1>
+
+                <p>
+                    Азаматтардың қызмет сапасына
+                    берген бағалары.
+                </p>
+
+            </div>
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+
+                    <div class="icon">⭐</div>
+
+                    <h3>Орташа баға</h3>
+
+                    <div
+                        class="number"
+                        id="adminAverageRating"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+                <div class="stat-card">
+
+                    <div class="icon">💬</div>
+
+                    <h3>Барлық пікірлер</h3>
+
+                    <div
+                        class="number"
+                        id="adminTotalRatings"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+                <div class="stat-card">
+
+                    <div class="icon">👍</div>
+
+                    <h3>Жоғары бағалар</h3>
+
+                    <div
+                        class="number"
+                        id="adminPositiveRatings"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="card">
+
+                <h3>💬 Азаматтардың пікірлері</h3>
+
+                <div
+                    id="adminRatingsList"
+                    style="margin-top:20px;"
+                >
+                    Пікірлер жүктелуде...
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- =====================================
+             STATISTICS
+        ====================================== -->
+
+        <section
+            id="statistics"
+            class="admin-section"
+        >
+
+            <div class="page-title">
+
+                <h1>📈 Жүйе статистикасы</h1>
+
+                <p>
+                    Пайдаланушылар, өтініштер және
+                    патрульдердің жұмыс көрсеткіштері.
+                </p>
+
+            </div>
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+
+                    <div class="icon">🚨</div>
+
+                    <h3>Барлық өтініштер</h3>
+
+                    <div
+                        class="number"
+                        id="adminStatsTotal"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+                <div class="stat-card">
+
+                    <div class="icon">🆕</div>
+
+                    <h3>Жаңа</h3>
+
+                    <div
+                        class="number"
+                        id="adminStatsNew"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+                <div class="stat-card">
+
+                    <div class="icon">🚔</div>
+
+                    <h3>Орындалуда</h3>
+
+                    <div
+                        class="number"
+                        id="adminStatsActive"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+                <div class="stat-card">
+
+                    <div class="icon">✅</div>
+
+                    <h3>Аяқталған</h3>
+
+                    <div
+                        class="number"
+                        id="adminStatsCompleted"
+                    >
+                        —
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="admin-grid">
+
+                <div class="card">
+
+                    <h3>📊 Өтініштердің мәртебесі</h3>
+
+                    <div class="admin-chart-container">
+
+                        <canvas
+                            id="adminIncidentsChart"
+                        ></canvas>
+
+                    </div>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>📈 Оқиға түрлері</h3>
+
+                    <div class="admin-chart-container">
+
+                        <canvas
+                            id="adminIncidentTypesChart"
+                        ></canvas>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div
+                class="card"
+                style="margin-top:20px;"
+            >
+
+                <h3>📅 Өтініштердің динамикасы</h3>
+
+                <div class="admin-chart-container">
+
+                    <canvas
+                        id="adminMonthlyChart"
+                    ></canvas>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- =====================================
+             AUDIT LOG
+        ====================================== -->
+
+        <section
+            id="audit"
+            class="admin-section"
+        >
+
+            <div class="page-title">
+
+                <h1>📋 Жүйе журналы</h1>
+
+                <p>
+                    Жүйеде орындалған маңызды
+                    әрекеттердің тарихы.
+                </p>
+
+            </div>
+
+            <div class="card">
+
+                <div class="admin-filter-row">
+
+                    <input
+                        type="search"
+                        id="adminAuditSearch"
+                        class="form-control"
+                        placeholder="🔎 Журналдан іздеу..."
+                        oninput="adminLoadAudit()"
+                    >
+
+                    <select
+                        id="adminAuditAction"
+                        class="form-control"
+                        onchange="adminLoadAudit()"
+                    >
+
+                        <option value="">
+                            Барлық әрекеттер
+                        </option>
+
+                        <option value="login">
+                            Жүйеге кіру
+                        </option>
+
+                        <option value="create">
+                            Қосу
+                        </option>
+
+                        <option value="update">
+                            Өзгерту
+                        </option>
+
+                        <option value="block">
+                            Бұғаттау
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+
+                            <tr>
+                                <th>ID</th>
+                                <th>Пайдаланушы</th>
+                                <th>Әрекет</th>
+                                <th>Сипаттама</th>
+                                <th>Уақыты</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="adminAuditTable">
+
+                            <tr>
+                                <td colspan="5">
+                                    Журнал жүктелуде...
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- =====================================
+             PROFILE
+        ====================================== -->
+
+        <section
+            id="profile"
+            class="admin-section"
+        >
+
+            <div class="page-title">
+
+                <h1>👤 Менің профилім</h1>
+
+                <p>
+                    Жүйе әкімшісінің мәліметтері.
+                </p>
+
+            </div>
+
+            <div class="admin-grid">
+
+                <div class="card">
+
+                    <div style="
+                        text-align:center;
+                        font-size:65px;
+                        margin-bottom:20px;
+                    ">
+                        ⚙️
+                    </div>
+
+                    <h2
+                        id="adminProfileName"
+                        style="text-align:center;"
+                    >
+                        Әкімші
+                    </h2>
+
+                    <p style="
+                        text-align:center;
+                        color:#94a9c4;
+                        margin-top:10px;
+                    ">
+                        QAMQOR 2.0 Administrator
+                    </p>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>📋 Жеке мәліметтер</h3>
+
+                    <div class="admin-profile-row">
+
+                        <span>ID</span>
+
+                        <span id="adminProfileId">
+                            —
+                        </span>
+
+                    </div>
+
+                    <div class="admin-profile-row">
+
+                        <span>Аты-жөні</span>
+
+                        <span id="adminProfileFullName">
+                            —
+                        </span>
+
+                    </div>
+
+                    <div class="admin-profile-row">
+
+                        <span>Email</span>
+
+                        <span id="adminProfileEmail">
+                            —
+                        </span>
+
+                    </div>
+
+                    <div class="admin-profile-row">
+
+                        <span>Рөлі</span>
+
+                        <span>Әкімші</span>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+<!-- =====================================
+     USER MODAL
+====================================== -->
+
+<div
+    id="adminUserModal"
+    class="admin-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="adminUserModalTitle"
+>
+
+    <div class="admin-modal-content">
+
+        <div class="admin-modal-header">
+
+            <h2 id="adminUserModalTitle">
+                ➕ Пайдаланушы қосу
+            </h2>
+
+            <button
+                type="button"
+                class="admin-modal-close"
+                onclick="adminCloseUserModal()"
+                aria-label="Жабу"
+            >
+                ✕
+            </button>
+
+        </div>
+
+        <form id="adminUserForm">
+
+            <div class="form-group">
+
+                <label for="adminNewUserName">
+                    Аты-жөні
+                </label>
+
+                <input
+                    type="text"
+                    id="adminNewUserName"
+                    class="form-control"
+                    required
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="adminNewUserEmail">
+                    Email
+                </label>
+
+                <input
+                    type="email"
+                    id="adminNewUserEmail"
+                    class="form-control"
+                    required
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="adminNewUserPhone">
+                    Телефон
+                </label>
+
+                <input
+                    type="tel"
+                    id="adminNewUserPhone"
+                    class="form-control"
+                    placeholder="+7..."
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="adminNewUserRole">
+                    Рөлі
+                </label>
+
+                <select
+                    id="adminNewUserRole"
+                    class="form-control"
+                    required
+                >
+
+                    <option value="citizen">
+                        Азамат
+                    </option>
+
+                    <option value="operator">
+                        Оператор
+                    </option>
+
+                    <option value="police">
+                        Патруль
+                    </option>
+
+                </select>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="adminNewUserPassword">
+                    Уақытша құпиясөз
+                </label>
+
+                <input
+                    type="password"
+                    id="adminNewUserPassword"
+                    class="form-control"
+                    minlength="8"
+                    autocomplete="new-password"
+                    required
+                >
+
+            </div>
+
+            <div class="admin-actions">
+
+                <button
+                    type="submit"
+                    class="success"
+                >
+                    💾 Сақтау
+                </button>
+
+                <button
+                    type="button"
+                    class="danger"
+                    onclick="adminCloseUserModal()"
+                >
+                    Болдырмау
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+<!-- =====================================
+     JAVASCRIPT
+====================================== -->
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script src="js/auth.js"></script>
+
+<script src="js/admin.js"></script>
+
+</body>
+</html>

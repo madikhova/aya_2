@@ -1,168 +1,337 @@
 <!DOCTYPE html>
 <html lang="kk">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>QAMQOR 2.0 | Қауіпсіздік жүйесі</title>
+
+    <!-- CSS -->
     <link rel="stylesheet" href="css/style.css">
 </head>
 
 <body class="login-page">
 
-<div class="login-wrapper">
+    <main class="login-wrapper">
 
-    <section class="login-hero">
-        <div class="brand">
-            <div class="brand-icon">🛡️</div>
-            <div>
-                <h2>QAMQOR <span>2.0</span></h2>
-                <p>Бірыңғай қауіпсіздік платформасы</p>
-            </div>
-        </div>
+        <!-- СОЛ ЖАҚ: ЖҮЙЕ ТУРАЛЫ -->
 
-        <div class="hero-content">
-            <div class="system-label">ЦИФРЛЫҚ ҚАУІПСІЗДІК ЖҮЙЕСІ</div>
+        <section class="login-hero">
 
-            <h1>
-                Қауіпсіз қоғам —<br>
-                ортақ жауапкершілік
-            </h1>
-
-            <p class="hero-description">
-                Азаматтар, 102 операторлары және полиция
-                қызметкерлері арасындағы бірыңғай цифрлық
-                байланыс платформасы.
-            </p>
-
-            <div class="hero-statistics">
-                <div>
-                    <strong>24/7</strong>
-                    <span>Үздіксіз жұмыс</span>
-                </div>
+            <div class="brand">
+                <div class="brand-icon">🛡️</div>
 
                 <div>
-                    <strong>102</strong>
-                    <span>Жедел байланыс</span>
-                </div>
-
-                <div>
-                    <strong>LIVE</strong>
-                    <span>Өтініш мәртебесі</span>
-                </div>
-            </div>
-        </div>
-    </section>
-
-
-    <section class="login-section">
-
-        <div class="login-card">
-
-            <div class="login-logo">
-                <div class="big-shield">🛡️</div>
-                <h2>QAMQOR <span>2.0</span></h2>
-                <p>Жүйеге кіру</p>
-            </div>
-
-            <div class="role-selector">
-
-                <button
-                    class="role-btn active"
-                    data-role="citizen"
-                    onclick="selectRole(this, 'citizen')">
-                    👤 Азамат
-                </button>
-
-                <button
-                    class="role-btn"
-                    data-role="operator"
-                    onclick="selectRole(this, 'operator')">
-                    🎧 102 операторы
-                </button>
-
-                <button
-                    class="role-btn"
-                    data-role="police"
-                    onclick="selectRole(this, 'police')">
-                    👮 Полиция
-                </button>
-
-            </div>
-
-            <div class="form-group">
-                <label>Логин</label>
-
-                <div class="input-wrapper">
-                    <span>👤</span>
-
-                    <input
-                        type="text"
-                        id="login"
-                        placeholder="Логинді енгізіңіз"
-                        autocomplete="username">
+                    <h2>QAMQOR <span>2.0</span></h2>
+                    <p>SMART POLICE SYSTEM</p>
                 </div>
             </div>
 
+            <div class="hero-content">
 
-            <div class="form-group">
-                <label>Құпиясөз</label>
-
-                <div class="input-wrapper">
-                    <span>🔒</span>
-
-                    <input
-                        type="password"
-                        id="password"
-                        placeholder="Құпиясөзді енгізіңіз"
-                        autocomplete="current-password">
-
-                    <button
-                        class="password-toggle"
-                        type="button"
-                        onclick="togglePassword()">
-                        👁
-                    </button>
+                <div class="system-label">
+                    ЦИФРЛЫҚ ҚАУІПСІЗДІК ЖҮЙЕСІ
                 </div>
+
+                <h1>
+                    Қауіпсіздік —<br>
+                    <span>ортақ міндетіміз</span>
+                </h1>
+
+                <p class="hero-description">
+                    QAMQOR 2.0 — азаматтар, 102 операторлары
+                    және патрульдік полиция қызметкерлері
+                    арасындағы байланысты ұйымдастыруға
+                    арналған цифрлық оқу платформасы.
+                </p>
+
+                <div class="features">
+
+                    <div>🚨 Жедел хабарлама жіберу</div>
+
+                    <div>📍 Геолокация арқылы оқиға орнын анықтау</div>
+
+                    <div>💬 Азамат пен оператор арасындағы чат</div>
+
+                    <div>📞 Аудио және бейнеқоңырау</div>
+
+                    <div>🚔 Патрульдік тапсырмаларды басқару</div>
+
+                </div>
+
             </div>
 
-            <div id="loginError" class="login-error"></div>
+        </section>
 
-            <button
-                class="main-login-btn"
-                onclick="loginUser()">
-                Жүйеге кіру →
-            </button>
+        <!-- ОҢ ЖАҚ: КІРУ ЖӘНЕ ТІРКЕЛУ -->
 
+        <section class="login-section">
 
-            <div class="demo-accounts">
-                <p>Демонстрациялық аккаунттар</p>
+            <div class="login-card">
 
-                <div class="demo-row">
-                    <span>👤 Азамат</span>
-                    <code>citizen / 1234</code>
+                <!-- КІРУ ФОРМАСЫ -->
+
+                <div id="loginForm">
+
+                    <div class="login-logo">
+
+                        <div class="big-shield">🛡️</div>
+
+                        <h2>QAMQOR <span>2.0</span></h2>
+
+                        <p>Жүйеге қош келдіңіз!</p>
+
+                    </div>
+
+                    <h2>Жүйеге кіру</h2>
+
+                    <p class="subtitle">
+                        Аккаунтыңызға кіру үшін мәліметтеріңізді енгізіңіз.
+                    </p>
+
+                    <form id="loginFormElement">
+
+                        <div class="form-group">
+
+                            <label for="loginEmail">
+                                Email
+                            </label>
+
+                            <div class="input-wrapper">
+
+                                <input
+                                    type="email"
+                                    id="loginEmail"
+                                    placeholder="Email енгізіңіз"
+                                    autocomplete="username"
+                                    required
+                                >
+
+                            </div>
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="loginPassword">
+                                Құпиясөз
+                            </label>
+
+                            <div class="input-wrapper">
+
+                                <input
+                                    type="password"
+                                    id="loginPassword"
+                                    placeholder="Құпиясөз енгізіңіз"
+                                    autocomplete="current-password"
+                                    required
+                                >
+
+                            </div>
+
+                        </div>
+
+                        <p
+                            id="loginError"
+                            class="login-error"
+                            role="alert"
+                        ></p>
+
+                        <button
+                            type="submit"
+                            class="main-login-btn"
+                        >
+                            🔐 Жүйеге кіру
+                        </button>
+
+                    </form>
+
+                    <p class="register-link">
+
+                        Аккаунтыңыз жоқ па?
+
+                        <a href="#" id="showRegister">
+                            Тіркелу
+                        </a>
+
+                    </p>
+
+                    <!-- ДЕМО АККАУНТТАР -->
+
+                    <div class="demo-accounts">
+
+                        <h3>Демо аккаунттар</h3>
+
+                        <div class="demo-buttons">
+
+                            <button
+                                type="button"
+                                onclick="demoLogin('citizen')"
+                            >
+                                👤 Азамат
+                            </button>
+
+                            <button
+                                type="button"
+                                onclick="demoLogin('operator')"
+                            >
+                                🎧 102 операторы
+                            </button>
+
+                            <button
+                                type="button"
+                                onclick="demoLogin('police')"
+                            >
+                                🚔 Патруль
+                            </button>
+
+                            <button
+                                type="button"
+                                onclick="demoLogin('admin')"
+                            >
+                                ⚙️ Әкімші
+                            </button>
+
+                        </div>
+
+                    </div>
+
                 </div>
 
-                <div class="demo-row">
-                    <span>🎧 102 операторы</span>
-                    <code>operator / 1234</code>
+                <!-- ТІРКЕЛУ ФОРМАСЫ -->
+
+                <div id="registerForm" hidden>
+
+                    <h2>📝 Тіркелу</h2>
+
+                    <p class="subtitle">
+                        Жаңа азаматтық аккаунт жасаңыз.
+                    </p>
+
+                    <form id="registerFormElement">
+
+                        <div class="form-group">
+
+                            <label for="registerName">
+                                Толық аты-жөніңіз
+                            </label>
+
+                            <div class="input-wrapper">
+
+                                <input
+                                    type="text"
+                                    id="registerName"
+                                    placeholder="Аты-жөніңіз"
+                                    autocomplete="name"
+                                    required
+                                >
+
+                            </div>
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="registerEmail">
+                                Email
+                            </label>
+
+                            <div class="input-wrapper">
+
+                                <input
+                                    type="email"
+                                    id="registerEmail"
+                                    placeholder="Email енгізіңіз"
+                                    autocomplete="email"
+                                    required
+                                >
+
+                            </div>
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="registerPhone">
+                                Телефон
+                            </label>
+
+                            <div class="input-wrapper">
+
+                                <input
+                                    type="tel"
+                                    id="registerPhone"
+                                    placeholder="+7 777 123 45 67"
+                                    autocomplete="tel"
+                                >
+
+                            </div>
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="registerPassword">
+                                Құпиясөз
+                            </label>
+
+                            <div class="input-wrapper">
+
+                                <input
+                                    type="password"
+                                    id="registerPassword"
+                                    placeholder="Кемінде 8 таңба"
+                                    minlength="8"
+                                    autocomplete="new-password"
+                                    required
+                                >
+
+                            </div>
+
+                        </div>
+
+                        <p
+                            id="registerError"
+                            class="login-error"
+                            role="alert"
+                        ></p>
+
+                        <button
+                            type="submit"
+                            class="main-login-btn"
+                        >
+                            Тіркелу
+                        </button>
+
+                    </form>
+
+                    <p class="register-link">
+
+                        Аккаунтыңыз бар ма?
+
+                        <a href="#" id="showLogin">
+                            Жүйеге кіру
+                        </a>
+
+                    </p>
+
                 </div>
 
-                <div class="demo-row">
-                    <span>👮 Полиция</span>
-                    <code>police / 1234</code>
-                </div>
+                <p class="security-message">
+                    🔒 QAMQOR 2.0 — оқу мақсатындағы
+                    демонстрациялық жүйе.
+                    Нақты 102 қызметіне қосылмаған.
+                </p>
+
             </div>
 
-            <div class="security-message">
-                🔐 Бұл оқу мақсатындағы демонстрациялық жүйе
-            </div>
+        </section>
 
-        </div>
+    </main>
 
-    </section>
+    <!-- JAVASCRIPT -->
+    <script src="js/auth.js"></script>
 
-</div>
-
-<script src="js/app.js"></script>
 </body>
 </html>

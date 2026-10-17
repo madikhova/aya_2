@@ -1,676 +1,1178 @@
-function operatorGetRequests() {
-    return JSON.parse(
-        localStorage.getItem("qamqorRequests")
-    ) || [];
-}
+/* ============================================
+   QAMQOR 2.0 — OPERATOR PANEL
+   102 ОПЕРАТОРЫ
+============================================ */
 
-function operatorSaveRequests(requests) {
-    localStorage.setItem(
-        "qamqorRequests",
-        JSON.stringify(requests)
-    );
-}
+let operatorMap = null;
+let operatorMapLayers = [];
 
-function showOperatorSection(sectionId, button = null) {
+let operatorSocket = null;
 
-    document.querySelectorAll(".operator-section")
-        .forEach(section => {
-            section.style.display = "none";
-        });
+let operatorSelectedIncident = null;
+let operatorSelectedCitizen = null;
 
-    const target = document.getElementById(sectionId);
+let operatorPage = 1;
 
-    if (target) {
-        target.style.display = "block";
-    }
+let operatorPeerConnection = null;
+let operatorLocalStream = null;
 
-    if (button) {
-        document.querySelectorAll(".nav-item")
-            .forEach(item => {
-                item.classList.remove("active");
-            });
+let operatorIncomingOffer = null;
+let operatorCallId = null;
+let operatorCallCitizenId = null;
 
-        button.classList.add("active");
-    }
+let operatorIncidentChart = null;
+let operatorTypesChart = null;
 
-    refreshOperator();
-}
+let operatorChatsCache = [];
+
+const OPERATOR_ICE_SERVERS = {
+    iceServers: [
+        {
+            urls: "stun:stun.l.google.com:19302"
+        }
+    ]
+};
 
 
-/* =========================
-   DASHBOARD
-========================= */
+/* ============================================
+   INITIALIZATION
+============================================ */
 
-function refreshOperator() {
+document.addEventListener(
+    "DOMContentLoaded",
+    async () => {
 
-    updateOperatorStatistics();
-    renderRecentRequests();
-    renderNewCalls();
-    renderAllIncidents();
-    renderOperatorChat();
-    renderAnalytics();
-}
+        const user = await checkAuth(["operator"]);
 
+        if (!user) return;
 
-function updateOperatorStatistics() {
-
-    const requests = operatorGetRequests();
-
-    const newRequests =
-        requests.filter(r => r.status === "Жаңа");
-
-    const active =
-        requests.filter(r =>
-            r.status !== "Жаңа" &&
-            r.status !== "Аяқталды"
+        setOperatorText(
+            "operatorName",
+            user.full_name || "Оператор"
         );
 
-    const done =
-        requests.filter(r =>
-            r.status === "Аяқталды"
-        );
+        const dispatchForm =
+            document.getElementById("dispatchForm");
+
+        if (dispatchForm) {
+
+            dispatchForm.addEventListener(
+                "submit",
+                operatorSubmitDispatch
+            );
+        }
+
+        const messageInput =
+            document.getElementById(
+                "operatorMessageInput"
+            );
+
+        if (messageInput) {
+
+            messageInput.addEventListener(
+                "keydown",
+                event => {
+
+                    if (event.key === "Enter") {
+                        operatorSendMessage();
+                    }
+                }
+            );
+        }
+
+        await Promise.allSettled([
+            operatorLoadDashboard(),
+            operatorLoadIncidents(),
+            operatorLoadPatrols(),
+            operatorLoadChats()
+        ]);
+
+        operatorConnectSocket();
+    }
+);
 
 
-    operatorSetText(
-        "operatorNewCount",
-        newRequests.length
-    );
+/* ============================================
+   HELPERS
+============================================ */
 
-    operatorSetText(
-        "newCallsBadge",
-        newRequests.length
-    );
-
-    operatorSetText(
-        "operatorActiveCount",
-        active.length
-    );
-
-    operatorSetText(
-        "operatorDoneCount",
-        done.length
-    );
-}
-
-
-function operatorSetText(id, value) {
+function setOperatorText(id, value) {
 
     const element =
         document.getElementById(id);
 
     if (element) {
-        element.textContent = value;
+        element.textContent = value ?? "";
     }
 }
 
+function operatorCreateElement(
+    tag,
+    text = "",
+    className = ""
+) {
 
-/* =========================
-   RECENT
-========================= */
+    const element =
+        document.createElement(tag);
 
-function renderRecentRequests() {
+    element.textContent = String(text ?? "");
 
-    const container =
-        document.getElementById(
-            "recentOperatorRequests"
-        );
-
-    if (!container) return;
-
-    const requests =
-        operatorGetRequests().slice(0, 4);
-
-
-    if (requests.length === 0) {
-
-        container.innerHTML = `
-            <div class="operator-empty">
-                <span>📡</span>
-                <p>Жаңа шақыртулар күтілуде...</p>
-            </div>
-        `;
-
-        return;
+    if (className) {
+        element.className = className;
     }
 
+    return element;
+}
 
-    container.innerHTML =
-        requests.map(request => `
+function operatorFormatDate(value) {
 
-            <div class="recent-call">
+    if (!value) return "—";
 
-                <div class="call-priority
-                    ${request.priority === "Шұғыл"
-                        ? "critical"
-                        : ""}
-                ">
-                    !
-                </div>
+    const date = new Date(value);
 
-                <div class="recent-call-info">
+    if (Number.isNaN(date.getTime())) {
+        return "—";
+    }
 
-                    <strong>
-                        ${escapeOperatorHTML(
-                            request.category
-                        )}
-                    </strong>
+    return date.toLocaleString("kk-KZ");
+}
 
-                    <p>
-                        📍
-                        ${escapeOperatorHTML(
-                            request.address
-                        )}
-                    </p>
+function operatorStatusText(status) {
 
-                    <small>
-                        ${request.time}
-                        • ${request.id}
-                    </small>
+    const statuses = {
+        new: "🆕 Жаңа",
+        active: "🚔 Орындалуда",
+        success: "✅ Аяқталған"
+    };
 
-                </div>
+    return statuses[status] || status || "—";
+}
 
-                <span class="
-                    status
-                    ${operatorStatusClass(
-                        request.status
-                    )}
-                ">
-                    ${request.status}
-                </span>
+function operatorError(error) {
 
-            </div>
+    console.error("QAMQOR Operator:", error);
 
-        `).join("");
+    alert(
+        error?.message ||
+        "Сұранысты орындау мүмкін болмады"
+    );
+}
+
+function operatorSocketSend(data) {
+
+    if (
+        !operatorSocket ||
+        operatorSocket.readyState !== WebSocket.OPEN
+    ) {
+        return false;
+    }
+
+    operatorSocket.send(
+        JSON.stringify(data)
+    );
+
+    return true;
 }
 
 
-/* =========================
-   NEW CALLS
-========================= */
+/* ============================================
+   SECTION NAVIGATION
+============================================ */
 
-function renderNewCalls() {
+function showOperatorSection(
+    sectionId,
+    button = null
+) {
 
-    const container =
-        document.getElementById(
-            "newCallsContainer"
-        );
+    document.querySelectorAll(
+        ".operator-section"
+    ).forEach(section => {
 
-    if (!container) return;
+        section.classList.remove("active");
+    });
 
+    const target =
+        document.getElementById(sectionId);
 
-    const requests =
-        operatorGetRequests()
-            .filter(request =>
-                request.status === "Жаңа"
+    if (!target) return;
+
+    target.classList.add("active");
+
+    document.querySelectorAll(
+        ".sidebar-menu button"
+    ).forEach(item => {
+
+        item.classList.remove("active");
+    });
+
+    if (button) {
+
+        button.classList.add("active");
+
+    } else {
+
+        const matchingButton = [
+            ...document.querySelectorAll(
+                ".sidebar-menu button"
+            )
+        ].find(item => {
+
+            const click =
+                item.getAttribute("onclick") || "";
+
+            return click.includes(
+                `'${sectionId}'`
             );
+        });
+
+        matchingButton?.classList.add("active");
+    }
+
+    switch (sectionId) {
+
+        case "dashboard":
+            operatorLoadDashboard();
+            break;
+
+        case "incidents":
+            operatorLoadIncidents();
+            break;
+
+        case "operatorChat":
+            operatorLoadChats();
+            break;
+
+        case "operatorCalls":
+            break;
+
+        case "dispatch":
+            operatorLoadPatrols();
+            operatorLoadDispatchIncidents();
+            break;
+
+        case "operatorMap":
+
+            setTimeout(() => {
+
+                operatorInitializeMap();
+
+                operatorMap.invalidateSize();
+
+                operatorRefreshMap();
+
+            }, 150);
+
+            break;
+
+        case "history":
+            operatorLoadHistory();
+            break;
+
+        case "statistics":
+            operatorLoadStatistics();
+            break;
+    }
+}
 
 
-    if (requests.length === 0) {
+/* ============================================
+   DASHBOARD
+============================================ */
 
-        container.innerHTML = `
-            <div class="empty-state">
-                <div>📡</div>
-                <h3>Жаңа шақыртулар жоқ</h3>
-                <p>
-                    Қазіргі уақытта жаңа өтініш
-                    түскен жоқ.
-                </p>
-            </div>
-        `;
+async function operatorLoadDashboard() {
+
+    try {
+
+        const data = await apiRequest(
+            "/operator/dashboard"
+        );
+
+        setOperatorText(
+            "operatorTotal",
+            data.total || 0
+        );
+
+        setOperatorText(
+            "operatorNew",
+            data.new || 0
+        );
+
+        setOperatorText(
+            "operatorActive",
+            data.active || 0
+        );
+
+        setOperatorText(
+            "operatorCompleted",
+            data.completed || 0
+        );
+
+        setOperatorText(
+            "newCallBadge",
+            data.new || 0
+        );
+
+        setOperatorText(
+            "operatorNotifications",
+            data.new || 0
+        );
+
+        operatorRenderLatestIncidents(
+            data.latest_incidents || []
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Dashboard жүктелмеді:",
+            error
+        );
+    }
+}
+
+function operatorRenderLatestIncidents(items) {
+
+    const container =
+        document.getElementById(
+            "latestIncidents"
+        );
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    if (!items.length) {
+
+        container.appendChild(
+            operatorCreateElement(
+                "p",
+                "Жаңа шақыртулар жоқ"
+            )
+        );
 
         return;
     }
 
+    items.forEach(item => {
 
-    container.innerHTML =
-        requests.map(request => `
+        const button =
+            document.createElement("button");
 
-            <div class="emergency-request-card">
+        button.type = "button";
 
-                <div class="emergency-request-header">
+        button.className = "chat-user";
 
-                    <div>
-                        <span class="live-call">
-                            ● ЖАҢА ШАҚЫРТУ
-                        </span>
+        button.textContent =
+            `🚨 #${item.id} — ${item.title}`;
 
-                        <h2>
-                            ${escapeOperatorHTML(
-                                request.category
-                            )}
-                        </h2>
+        button.onclick = async () => {
 
-                        <p>
-                            ${request.id}
-                            • ${request.date}
-                            • ${request.time}
-                        </p>
-                    </div>
+            showOperatorSection("incidents");
 
-                    <span class="
-                        priority-badge
-                        ${request.priority === "Шұғыл"
-                            ? "priority-red"
-                            : ""}
-                    ">
-                        ⚠ ${request.priority}
-                    </span>
+            await operatorViewIncident(
+                item.id
+            );
+        };
 
-                </div>
-
-
-                <div class="call-details-grid">
-
-                    <div>
-                        <span>📍 Мекенжай</span>
-                        <strong>
-                            ${escapeOperatorHTML(
-                                request.address
-                            )}
-                        </strong>
-                    </div>
-
-                    <div>
-                        <span>📞 Байланыс</span>
-                        <strong>
-                            ${escapeOperatorHTML(
-                                request.phone
-                            )}
-                        </strong>
-                    </div>
-
-                </div>
-
-
-                <div class="call-description">
-
-                    <span>Оқиға сипаттамасы</span>
-
-                    <p>
-                        ${escapeOperatorHTML(
-                            request.description
-                        )}
-                    </p>
-
-                </div>
-
-
-                <div class="operator-actions">
-
-                    <button
-                        class="success-btn"
-                        onclick="acceptRequest(
-                            '${request.id}'
-                        )">
-
-                        ✓ Өтінішті қабылдау
-
-                    </button>
-
-                </div>
-
-            </div>
-
-        `).join("");
+        container.appendChild(button);
+    });
 }
 
 
-/* =========================
-   ACCEPT
-========================= */
-
-function acceptRequest(id) {
-
-    const requests =
-        operatorGetRequests();
-
-    const request =
-        requests.find(item =>
-            item.id === id
-        );
-
-    if (!request) return;
-
-
-    request.status = "Қабылданды";
-    request.operatorAccepted = true;
-
-
-    operatorSaveRequests(requests);
-
-
-    operatorNotification(
-        "✅ Өтініш қабылданды. Енді патруль тағайындаңыз."
-    );
-
-
-    refreshOperator();
-
-    showPatrolModal(id);
-}
-
-
-/* =========================
-   PATROL MODAL
-========================= */
-
-function showPatrolModal(id) {
-
-    const old =
-        document.getElementById(
-            "patrolModal"
-        );
-
-    if (old) old.remove();
-
-
-    const modal =
-        document.createElement("div");
-
-    modal.id = "patrolModal";
-
-    modal.className =
-        "modal-overlay";
-
-
-    modal.innerHTML = `
-
-        <div class="modal-card">
-
-            <button
-                class="modal-close"
-                onclick="closePatrolModal()">
-                ×
-            </button>
-
-            <div class="modal-icon">
-                🚔
-            </div>
-
-            <h2>Патруль тағайындау</h2>
-
-            <p>
-                Өтініш ${id} үшін
-                патрульдік экипажды таңдаңыз.
-            </p>
-
-
-            <label>Патруль</label>
-
-            <select id="patrolSelect">
-
-                <option value="Патруль №12">
-                    Патруль №12 — Алмалы
-                </option>
-
-                <option value="Патруль №21">
-                    Патруль №21 — Бостандық
-                </option>
-
-                <option value="Патруль №34">
-                    Патруль №34 — Медеу
-                </option>
-
-                <option value="Патруль №47">
-                    Патруль №47 — Әуезов
-                </option>
-
-            </select>
-
-
-            <button
-                class="primary-btn modal-submit"
-                onclick="assignPatrol('${id}')">
-
-                🚔 Патрульді жіберу
-
-            </button>
-
-        </div>
-    `;
-
-
-    document.body.appendChild(modal);
-}
-
-
-function closePatrolModal() {
-
-    const modal =
-        document.getElementById(
-            "patrolModal"
-        );
-
-    if (modal) {
-        modal.remove();
-    }
-}
-
-
-function assignPatrol(id) {
-
-    const patrol =
-        document.getElementById(
-            "patrolSelect"
-        ).value;
-
-
-    const requests =
-        operatorGetRequests();
-
-
-    const request =
-        requests.find(item =>
-            item.id === id
-        );
-
-
-    if (!request) return;
-
-
-    request.patrol = patrol;
-    request.status =
-        "Патруль тағайындалды";
-
-
-    operatorSaveRequests(requests);
-
-    closePatrolModal();
-
-
-    operatorNotification(
-        `🚔 ${patrol} тапсырмаға жіберілді!`
-    );
-
-
-    refreshOperator();
-}
-
-
-/* =========================
-   ALL INCIDENTS
-========================= */
-
-function renderAllIncidents() {
-
-    const table =
-        document.getElementById(
-            "operatorIncidentTable"
-        );
-
-    if (!table) return;
-
-
-    let requests =
-        operatorGetRequests();
-
+/* ============================================
+   INCIDENTS
+============================================ */
+
+async function operatorLoadIncidents() {
 
     const search =
         document.getElementById(
             "operatorSearch"
-        )?.value.toLowerCase() || "";
+        )?.value || "";
 
-
-    const filter =
+    const status =
         document.getElementById(
             "operatorStatusFilter"
-        )?.value || "all";
+        )?.value || "";
 
+    const sort =
+        document.getElementById(
+            "operatorSort"
+        )?.value || "newest";
 
-    requests =
-        requests.filter(request => {
+    const params = new URLSearchParams({
+        page: operatorPage,
+        limit: 10,
+        search,
+        status,
+        sort
+    });
 
-            const matchesSearch =
-                request.id.toLowerCase()
-                    .includes(search) ||
+    const table =
+        document.getElementById(
+            "operatorIncidentsTable"
+        );
 
-                request.category.toLowerCase()
-                    .includes(search) ||
+    if (!table) return;
 
-                request.address.toLowerCase()
-                    .includes(search);
+    try {
 
+        const data = await apiRequest(
+            "/operator/incidents?" +
+            params.toString()
+        );
 
-            const matchesStatus =
-                filter === "all" ||
-                request.status === filter;
+        table.replaceChildren();
 
+        const items = data.items || [];
 
-            return (
-                matchesSearch &&
-                matchesStatus
-            );
+        if (!items.length) {
+
+            const row =
+                document.createElement("tr");
+
+            const cell =
+                document.createElement("td");
+
+            cell.colSpan = 7;
+
+            cell.textContent =
+                "Шақыртулар табылмады";
+
+            row.appendChild(cell);
+
+            table.appendChild(row);
+
+            return;
+        }
+
+        items.forEach(item => {
+
+            const row =
+                document.createElement("tr");
+
+            const values = [
+                item.id,
+                item.title,
+                item.citizen_name || "Азамат",
+                item.address,
+                operatorFormatDate(
+                    item.created_at
+                ),
+                operatorStatusText(
+                    item.status
+                )
+            ];
+
+            values.forEach(value => {
+
+                const cell =
+                    document.createElement("td");
+
+                cell.textContent =
+                    String(value ?? "");
+
+                row.appendChild(cell);
+            });
+
+            const actionCell =
+                document.createElement("td");
+
+            const button =
+                operatorCreateElement(
+                    "button",
+                    "Қарау",
+                    "btn btn-primary"
+                );
+
+            button.onclick = () => {
+                operatorViewIncident(
+                    item.id
+                );
+            };
+
+            actionCell.appendChild(button);
+
+            row.appendChild(actionCell);
+
+            table.appendChild(row);
         });
 
+        operatorRenderPagination(
+            data.total || 0
+        );
 
-    if (requests.length === 0) {
+    } catch (error) {
 
-        table.innerHTML = `
-            <tr>
-                <td colspan="6"
-                    style="text-align:center;">
-                    Оқиғалар табылмады
-                </td>
-            </tr>
-        `;
+        console.error(error);
+
+        table.replaceChildren();
+
+        const row =
+            document.createElement("tr");
+
+        const cell =
+            document.createElement("td");
+
+        cell.colSpan = 7;
+
+        cell.textContent =
+            "Деректерді жүктеу мүмкін болмады";
+
+        row.appendChild(cell);
+
+        table.appendChild(row);
+    }
+}
+
+function operatorRenderPagination(total) {
+
+    const container =
+        document.getElementById(
+            "operatorPagination"
+        );
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    const totalPages =
+        Math.ceil(total / 10);
+
+    for (
+        let page = 1;
+        page <= totalPages;
+        page++
+    ) {
+
+        const button =
+            operatorCreateElement(
+                "button",
+                page,
+                "btn btn-outline"
+            );
+
+        button.style.marginRight = "8px";
+
+        button.onclick = () => {
+
+            operatorPage = page;
+
+            operatorLoadIncidents();
+        };
+
+        container.appendChild(button);
+    }
+}
+
+
+/* ============================================
+   INCIDENT DETAILS
+============================================ */
+
+async function operatorViewIncident(id) {
+
+    try {
+
+        const item = await apiRequest(
+            `/operator/incidents/${id}`
+        );
+
+        operatorSelectedIncident = item;
+
+        const panel =
+            document.getElementById(
+                "incidentDetailsPanel"
+            );
+
+        const content =
+            document.getElementById(
+                "incidentDetailsContent"
+            );
+
+        content.replaceChildren();
+
+        const fields = [
+            ["ID", item.id],
+            ["Тақырыбы", item.title],
+            ["Түрі", item.type],
+            [
+                "Азамат",
+                item.citizen_name || "Азамат"
+            ],
+            ["Мекенжай", item.address],
+            ["Сипаттамасы", item.description],
+            [
+                "Күні",
+                operatorFormatDate(
+                    item.created_at
+                )
+            ],
+            [
+                "Мәртебесі",
+                operatorStatusText(
+                    item.status
+                )
+            ]
+        ];
+
+        fields.forEach(([label, value]) => {
+
+            const paragraph =
+                document.createElement("p");
+
+            const strong =
+                operatorCreateElement(
+                    "strong",
+                    label + ": "
+                );
+
+            const span =
+                operatorCreateElement(
+                    "span",
+                    value || "—"
+                );
+
+            paragraph.append(
+                strong,
+                span
+            );
+
+            content.appendChild(paragraph);
+        });
+
+        panel.style.display = "block";
+
+        panel.scrollIntoView({
+            behavior: "smooth",
+            block: "nearest"
+        });
+
+    } catch (error) {
+
+        operatorError(error);
+    }
+}
+
+
+/* ============================================
+   ACCEPT INCIDENT
+============================================ */
+
+async function operatorAcceptIncident() {
+
+    if (!operatorSelectedIncident) {
+
+        alert("Алдымен шақыртуды таңдаңыз!");
 
         return;
     }
 
+    try {
 
-    table.innerHTML =
-        requests.map(request => `
+        await apiRequest(
+            `/operator/incidents/${operatorSelectedIncident.id}/accept`,
+            {
+                method: "POST"
+            }
+        );
 
-            <tr>
+        alert("✅ Шақырту қабылданды!");
 
-                <td>
-                    ${request.id}
-                </td>
+        await Promise.allSettled([
+            operatorLoadDashboard(),
+            operatorLoadIncidents()
+        ]);
 
-                <td>
-                    ${escapeOperatorHTML(
-                        request.category
-                    )}
-                </td>
+        await operatorViewIncident(
+            operatorSelectedIncident.id
+        );
 
-                <td>
-                    ${escapeOperatorHTML(
-                        request.address
-                    )}
-                </td>
+    } catch (error) {
 
-                <td>
-                    ${request.time}
-                </td>
-
-                <td>
-                    ${request.patrol}
-                </td>
-
-                <td>
-                    <span class="
-                        status
-                        ${operatorStatusClass(
-                            request.status
-                        )}
-                    ">
-                        ${request.status}
-                    </span>
-                </td>
-
-            </tr>
-
-        `).join("");
+        operatorError(error);
+    }
 }
 
 
-/* =========================
-   CHAT
-========================= */
+/* ============================================
+   PATROLS
+============================================ */
 
-function operatorGetMessages() {
+async function operatorLoadPatrols() {
 
-    return JSON.parse(
-        localStorage.getItem(
-            "qamqorMessages"
+    try {
+
+        const data = await apiRequest(
+            "/operator/patrols"
+        );
+
+        const patrols =
+            Array.isArray(data)
+                ? data
+                : data.items || [];
+
+        operatorRenderPatrols(
+            patrols
+        );
+
+        operatorFillPatrolSelect(
+            patrols
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Патрульдерді жүктеу қатесі:",
+            error
+        );
+    }
+}
+
+function operatorRenderPatrols(patrols) {
+
+    const containers = [
+        document.getElementById(
+            "patrolStatusList"
+        ),
+        document.getElementById(
+            "availablePatrols"
         )
-    ) || [];
+    ];
+
+    containers.forEach(container => {
+
+        if (!container) return;
+
+        container.replaceChildren();
+
+        if (!patrols.length) {
+
+            container.appendChild(
+                operatorCreateElement(
+                    "p",
+                    "Патрульдер табылмады"
+                )
+            );
+
+            return;
+        }
+
+        patrols.forEach(patrol => {
+
+            const card =
+                document.createElement("div");
+
+            card.style.cssText = `
+                padding:15px;
+                margin-bottom:10px;
+                background:#142b48;
+                border-radius:10px;
+            `;
+
+            const name =
+                operatorCreateElement(
+                    "strong",
+                    "🚔 " + (
+                        patrol.name ||
+                        `Патруль #${patrol.id}`
+                    )
+                );
+
+            const status =
+                operatorCreateElement(
+                    "p",
+                    "Мәртебесі: " +
+                    (patrol.status || "Белгісіз")
+                );
+
+            status.style.marginTop = "8px";
+
+            card.append(name, status);
+
+            container.appendChild(card);
+        });
+    });
+}
+
+function operatorFillPatrolSelect(patrols) {
+
+    const select =
+        document.getElementById(
+            "dispatchPatrol"
+        );
+
+    if (!select) return;
+
+    select.replaceChildren();
+
+    select.appendChild(
+        new Option(
+            "Патрульді таңдаңыз",
+            ""
+        )
+    );
+
+    patrols.forEach(patrol => {
+
+        select.appendChild(
+            new Option(
+                patrol.name ||
+                `Патруль #${patrol.id}`,
+                patrol.id
+            )
+        );
+    });
 }
 
 
-function sendOperatorMessage() {
+/* ============================================
+   DISPATCH INCIDENT OPTIONS
+============================================ */
+
+async function operatorLoadDispatchIncidents() {
+
+    const select =
+        document.getElementById(
+            "dispatchIncident"
+        );
+
+    if (!select) return;
+
+    try {
+
+        const data = await apiRequest(
+            "/operator/incidents?limit=100&status=active"
+        );
+
+        select.replaceChildren();
+
+        select.appendChild(
+            new Option(
+                "Шақыртуды таңдаңыз",
+                ""
+            )
+        );
+
+        (data.items || []).forEach(item => {
+
+            select.appendChild(
+                new Option(
+                    `#${item.id} — ${item.title}`,
+                    item.id
+                )
+            );
+        });
+
+        if (operatorSelectedIncident) {
+
+            const selectedId =
+                String(
+                    operatorSelectedIncident.id
+                );
+
+            const optionExists = [
+                ...select.options
+            ].some(option => {
+
+                return option.value === selectedId;
+            });
+
+            if (optionExists) {
+                select.value = selectedId;
+            }
+        }
+
+    } catch (error) {
+
+        console.error(error);
+    }
+}
+
+
+/* ============================================
+   SEND DISPATCH
+============================================ */
+
+async function operatorSubmitDispatch(event) {
+
+    event.preventDefault();
+
+    const incidentId =
+        document.getElementById(
+            "dispatchIncident"
+        ).value;
+
+    const patrolId =
+        document.getElementById(
+            "dispatchPatrol"
+        ).value;
+
+    const priority =
+        document.getElementById(
+            "dispatchPriority"
+        ).value;
+
+    const description =
+        document.getElementById(
+            "dispatchDescription"
+        ).value.trim();
+
+    if (
+        !incidentId ||
+        !patrolId ||
+        !description
+    ) {
+
+        alert(
+            "Барлық міндетті жолдарды толтырыңыз!"
+        );
+
+        return;
+    }
+
+    try {
+
+        await apiRequest(
+            "/operator/dispatch",
+            {
+                method: "POST",
+
+                body: JSON.stringify({
+                    incident_id: Number(incidentId),
+                    patrol_id: Number(patrolId),
+                    priority,
+                    description
+                })
+            }
+        );
+
+        alert(
+            "🚔 Тапсырма патрульге жіберілді!"
+        );
+
+        document.getElementById(
+            "dispatchForm"
+        ).reset();
+
+        await Promise.allSettled([
+            operatorLoadPatrols(),
+            operatorLoadDashboard(),
+            operatorLoadDispatchIncidents()
+        ]);
+
+    } catch (error) {
+
+        operatorError(error);
+    }
+}
+
+
+/* ============================================
+   CHAT LIST
+============================================ */
+
+async function operatorLoadChats() {
+
+    try {
+
+        const data = await apiRequest(
+            "/operator/chats"
+        );
+
+        operatorChatsCache =
+            Array.isArray(data)
+                ? data
+                : data.items || [];
+
+        operatorRenderChats(
+            operatorChatsCache
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Чаттарды жүктеу қатесі:",
+            error
+        );
+    }
+}
+
+function operatorRenderChats(chats) {
+
+    const container =
+        document.getElementById(
+            "operatorChatUsers"
+        );
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    if (!chats.length) {
+
+        container.appendChild(
+            operatorCreateElement(
+                "p",
+                "Белсенді чаттар жоқ"
+            )
+        );
+
+        return;
+    }
+
+    chats.forEach(chat => {
+
+        const citizenId =
+            chat.citizen_id ?? chat.id;
+
+        const name =
+            chat.citizen_name ||
+            chat.full_name ||
+            `Азамат #${citizenId}`;
+
+        const button =
+            operatorCreateElement(
+                "button",
+                "👤 " + name,
+                "chat-user"
+            );
+
+        button.onclick = () => {
+
+            operatorSelectCitizen(
+                citizenId,
+                name
+            );
+        };
+
+        container.appendChild(button);
+    });
+}
+
+function operatorFilterChats() {
+
+    const search =
+        document.getElementById(
+            "operatorChatSearch"
+        )?.value.toLowerCase() || "";
+
+    const filtered =
+        operatorChatsCache.filter(chat => {
+
+            const name = (
+                chat.citizen_name ||
+                chat.full_name ||
+                ""
+            ).toLowerCase();
+
+            return name.includes(search);
+        });
+
+    operatorRenderChats(filtered);
+}
+
+
+/* ============================================
+   SELECT CITIZEN CHAT
+============================================ */
+
+async function operatorSelectCitizen(
+    citizenId,
+    citizenName
+) {
+
+    operatorSelectedCitizen = citizenId;
+
+    setOperatorText(
+        "selectedCitizenName",
+        citizenName
+    );
+
+    const container =
+        document.getElementById(
+            "operatorChatMessages"
+        );
+
+    container.replaceChildren();
+
+    try {
+
+        const data = await apiRequest(
+            `/operator/chats/${citizenId}/messages`
+        );
+
+        const messages =
+            Array.isArray(data)
+                ? data
+                : data.items || [];
+
+        messages.forEach(message => {
+
+            operatorAddChatMessage(
+                message.text,
+                message.sender === "operator"
+            );
+        });
+
+    } catch (error) {
+
+        console.error(error);
+    }
+}
+
+
+/* ============================================
+   SEND CHAT MESSAGE
+============================================ */
+
+function operatorSendMessage() {
 
     const input =
         document.getElementById(
-            "operatorChatInput"
+            "operatorMessageInput"
         );
 
     if (!input) return;
 
-
-    const text =
-        input.value.trim();
-
+    const text = input.value.trim();
 
     if (!text) return;
 
+    if (!operatorSelectedCitizen) {
 
-    const messages =
-        operatorGetMessages();
+        alert("Алдымен азаматты таңдаңыз!");
 
+        return;
+    }
 
-    messages.push({
-
-        sender: "operator",
-
-        text: text,
-
-        time:
-            new Date()
-                .toLocaleTimeString(
-                    "kk-KZ",
-                    {
-                        hour: "2-digit",
-                        minute: "2-digit"
-                    }
-                )
-
+    const sent = operatorSocketSend({
+        type: "chat",
+        recipient_id: operatorSelectedCitizen,
+        text
     });
 
+    if (!sent) {
 
-    localStorage.setItem(
-        "qamqorMessages",
-        JSON.stringify(messages)
+        alert(
+            "Чат серверімен байланыс жоқ!"
+        );
+
+        return;
+    }
+
+    operatorAddChatMessage(
+        text,
+        true
     );
 
-
     input.value = "";
-
-    renderOperatorChat();
 }
 
-
-function renderOperatorChat() {
+function operatorAddChatMessage(
+    text,
+    isMine = false
+) {
 
     const container =
         document.getElementById(
@@ -679,126 +1181,871 @@ function renderOperatorChat() {
 
     if (!container) return;
 
+    const message =
+        operatorCreateElement(
+            "div",
+            text,
+            "message " +
+            (isMine ? "sent" : "received")
+        );
 
-    const messages =
-        operatorGetMessages();
-
-
-    if (messages.length === 0) {
-
-        container.innerHTML = `
-            <div class="chat-empty">
-                Азаматтан хабарлама жоқ
-            </div>
-        `;
-
-        return;
-    }
-
-
-    container.innerHTML =
-        messages.map(message => `
-
-            <div class="
-                message
-                ${message.sender === "operator"
-                    ? "citizen-message"
-                    : "operator-message"}
-            ">
-
-                <strong>
-                    ${message.sender === "operator"
-                        ? "102 операторы"
-                        : "Азамат"}
-                </strong>
-
-                <p>
-                    ${escapeOperatorHTML(
-                        message.text
-                    )}
-                </p>
-
-                <small>
-                    ${message.time}
-                </small>
-
-            </div>
-
-        `).join("");
-
+    container.appendChild(message);
 
     container.scrollTop =
         container.scrollHeight;
 }
 
 
-/* =========================
-   ANALYTICS
-========================= */
+/* ============================================
+   WEBSOCKET CONNECTION
+============================================ */
 
-function renderAnalytics() {
+function operatorConnectSocket() {
 
-    const requests =
-        operatorGetRequests();
+    const protocol =
+        location.protocol === "https:"
+            ? "wss:"
+            : "ws:";
 
+    const socketUrl =
+        `${protocol}//${location.host}/ws/chat`;
 
-    operatorSetText(
-        "analyticsTotal",
-        requests.length
-    );
+    operatorSocket =
+        new WebSocket(socketUrl);
 
+    operatorSocket.onopen = () => {
 
-    operatorSetText(
-        "analyticsEmergency",
-        requests.filter(r =>
-            r.priority === "Шұғыл"
-        ).length
-    );
+        setOperatorText(
+            "operatorConnectionStatus",
+            "🟢 Онлайн"
+        );
+    };
 
+    operatorSocket.onmessage = async event => {
 
-    operatorSetText(
-        "analyticsPatrol",
-        requests.filter(r =>
-            r.patrol !==
-            "Тағайындалмаған"
-        ).length
-    );
+        try {
 
-    const categories = {};
+            const message =
+                JSON.parse(event.data);
 
-    requests.forEach(request => {
-        const category = request.category || "Басқа";
+            if (message.type === "chat") {
 
-        if (!categories[category]) {
-            categories[category] = 0;
+                operatorHandleChatMessage(
+                    message
+                );
+            }
+
+            if (message.type === "call_signal") {
+
+                await operatorHandleCallSignal(
+                    message
+                );
+            }
+
+            if (
+                message.type === "new_incident" ||
+                message.type === "incident_updated"
+            ) {
+
+                await Promise.allSettled([
+                    operatorLoadDashboard(),
+                    operatorLoadIncidents()
+                ]);
+            }
+
+        } catch (error) {
+
+            console.error(
+                "WebSocket хабарлама қатесі:",
+                error
+            );
         }
+    };
 
-        categories[category]++;
-    });
+    operatorSocket.onclose = () => {
 
-    const container =
-        document.getElementById("analyticsCategories");
+        setOperatorText(
+            "operatorConnectionStatus",
+            "🔴 Офлайн"
+        );
+    };
 
-    if (!container) return;
+    operatorSocket.onerror = error => {
 
-    if (requests.length === 0) {
-        container.innerHTML = `
-            <div class="operator-empty">
-                Статистика әзірге жоқ
-            </div>
-        `;
+        console.error(
+            "WebSocket қатесі:",
+            error
+        );
+    };
+}
+
+function operatorHandleChatMessage(message) {
+
+    const senderId =
+        message.sender_id;
+
+    if (
+        String(senderId) ===
+        String(operatorSelectedCitizen)
+    ) {
+
+        operatorAddChatMessage(
+            message.text,
+            false
+        );
+    }
+
+    operatorLoadChats();
+}
+
+
+/* ============================================
+   CALL NAVIGATION
+============================================ */
+
+function operatorOpenCall() {
+
+    showOperatorSection(
+        "operatorCalls"
+    );
+}
+
+
+/* ============================================
+   INCOMING CALL
+============================================ */
+
+async function operatorHandleCallSignal(message) {
+
+    if (message.signal === "offer") {
+
+        operatorIncomingOffer =
+            message.sdp;
+
+        operatorCallId =
+            message.call_id;
+
+        operatorCallCitizenId =
+            message.sender_id;
+
+        setOperatorText(
+            "incomingCallerName",
+            message.sender_name ||
+            "Азамат"
+        );
+
+        setOperatorText(
+            "operatorCallStatus",
+            "📞 Кіріс қоңырау..."
+        );
+
+        showOperatorSection(
+            "operatorCalls"
+        );
+
         return;
     }
 
-    container.innerHTML =
-        Object.entries(categories)
-            .map(([name, count]) => `
-                <div class="analytics-row">
-                    <div class="analytics-label">
-                        <span>${escapeOperatorHTML(name)}</span>
-                        <strong>${count}</strong>
-                    </div>
-                </div>
-            `)
-            .join("");
+    if (message.signal === "ice") {
+
+        if (!operatorPeerConnection) return;
+
+        try {
+
+            await operatorPeerConnection
+                .addIceCandidate(
+                    new RTCIceCandidate(
+                        message.candidate
+                    )
+                );
+
+        } catch (error) {
+
+            console.error(
+                "ICE қатесі:",
+                error
+            );
+        }
+    }
+
+    if (message.signal === "end") {
+
+        operatorEndCall(false);
+    }
+}
+
+
+/* ============================================
+   ACCEPT CALL
+============================================ */
+
+async function operatorAcceptCall() {
+
+    if (!operatorIncomingOffer) {
+
+        alert("Кіріс қоңырау жоқ!");
+
+        return;
+    }
+
+    try {
+
+        const wantsVideo =
+            operatorIncomingOffer.sdp
+                ?.includes("m=video");
+
+        operatorLocalStream =
+            await navigator.mediaDevices
+                .getUserMedia({
+                    audio: true,
+                    video: Boolean(wantsVideo)
+                });
+
+        const localVideo =
+            document.getElementById(
+                "operatorLocalVideo"
+            );
+
+        localVideo.srcObject =
+            operatorLocalStream;
+
+        operatorPeerConnection =
+            new RTCPeerConnection(
+                OPERATOR_ICE_SERVERS
+            );
+
+        operatorLocalStream
+            .getTracks()
+            .forEach(track => {
+
+                operatorPeerConnection.addTrack(
+                    track,
+                    operatorLocalStream
+                );
+            });
+
+        operatorPeerConnection.ontrack = event => {
+
+            const remoteVideo =
+                document.getElementById(
+                    "operatorRemoteVideo"
+                );
+
+            remoteVideo.srcObject =
+                event.streams[0];
+        };
+
+        operatorPeerConnection.onicecandidate = event => {
+
+            if (!event.candidate) return;
+
+            operatorSocketSend({
+                type: "call_signal",
+                recipient_id:
+                    operatorCallCitizenId,
+                call_id:
+                    operatorCallId,
+                signal: "ice",
+                candidate:
+                    event.candidate
+            });
+        };
+
+        await operatorPeerConnection
+            .setRemoteDescription(
+                new RTCSessionDescription(
+                    operatorIncomingOffer
+                )
+            );
+
+        const answer =
+            await operatorPeerConnection
+                .createAnswer();
+
+        await operatorPeerConnection
+            .setLocalDescription(answer);
+
+        operatorSocketSend({
+            type: "call_signal",
+            recipient_id:
+                operatorCallCitizenId,
+            call_id:
+                operatorCallId,
+            signal: "answer",
+            sdp: answer
+        });
+
+        operatorIncomingOffer = null;
+
+        setOperatorText(
+            "operatorCallStatus",
+            "🟢 Қоңырау қосылды"
+        );
+
+    } catch (error) {
+
+        operatorError(error);
+
+        operatorEndCall();
+    }
+}
+
+
+/* ============================================
+   REJECT CALL
+============================================ */
+
+function operatorRejectCall() {
+
+    if (!operatorIncomingOffer) {
+
+        alert("Кіріс қоңырау жоқ!");
+
+        return;
+    }
+
+    operatorEndCall();
+}
+
+
+/* ============================================
+   MICROPHONE / CAMERA
+============================================ */
+
+function operatorToggleMicrophone() {
+
+    if (!operatorLocalStream) return;
+
+    operatorLocalStream
+        .getAudioTracks()
+        .forEach(track => {
+
+            track.enabled =
+                !track.enabled;
+        });
+}
+
+function operatorToggleCamera() {
+
+    if (!operatorLocalStream) return;
+
+    operatorLocalStream
+        .getVideoTracks()
+        .forEach(track => {
+
+            track.enabled =
+                !track.enabled;
+        });
+}
+
+
+/* ============================================
+   END CALL
+============================================ */
+
+function operatorEndCall(
+    sendSignal = true
+) {
+
+    if (
+        sendSignal &&
+        operatorCallId &&
+        operatorCallCitizenId
+    ) {
+
+        operatorSocketSend({
+            type: "call_signal",
+            recipient_id:
+                operatorCallCitizenId,
+            call_id:
+                operatorCallId,
+            signal: "end"
+        });
+    }
+
+    if (operatorPeerConnection) {
+
+        operatorPeerConnection.close();
+
+        operatorPeerConnection = null;
+    }
+
+    if (operatorLocalStream) {
+
+        operatorLocalStream
+            .getTracks()
+            .forEach(track => {
+
+                track.stop();
+            });
+
+        operatorLocalStream = null;
+    }
+
+    const localVideo =
+        document.getElementById(
+            "operatorLocalVideo"
+        );
+
+    const remoteVideo =
+        document.getElementById(
+            "operatorRemoteVideo"
+        );
+
+    if (localVideo) {
+        localVideo.srcObject = null;
+    }
+
+    if (remoteVideo) {
+        remoteVideo.srcObject = null;
+    }
+
+    operatorIncomingOffer = null;
+    operatorCallId = null;
+    operatorCallCitizenId = null;
+
+    setOperatorText(
+        "operatorCallStatus",
+        "🔴 Қоңырау аяқталды"
+    );
+
+    setOperatorText(
+        "incomingCallerName",
+        "Қоңырау жоқ"
+    );
+}
+
+
+/* ============================================
+   MAP INITIALIZATION
+============================================ */
+
+function operatorInitializeMap() {
+
+    if (operatorMap) return;
+
+    operatorMap = L.map(
+        "operatorLeafletMap"
+    ).setView(
+        [48.0196, 66.9237],
+        5
+    );
+
+    L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 19,
+            attribution:
+                "&copy; OpenStreetMap contributors"
+        }
+    ).addTo(operatorMap);
+}
+
+
+/* ============================================
+   MAP INCIDENTS
+============================================ */
+
+async function operatorRefreshMap() {
+
+    try {
+
+        operatorInitializeMap();
+
+        operatorMapLayers.forEach(layer => {
+
+            operatorMap.removeLayer(layer);
+        });
+
+        operatorMapLayers = [];
+
+        const data = await apiRequest(
+            "/operator/map/incidents"
+        );
+
+        const incidents =
+            Array.isArray(data)
+                ? data
+                : data.items || [];
+
+        incidents.forEach(item => {
+
+            const latitude =
+                Number(item.latitude);
+
+            const longitude =
+                Number(item.longitude);
+
+            if (
+                !Number.isFinite(latitude) ||
+                !Number.isFinite(longitude)
+            ) {
+                return;
+            }
+
+            const marker = L.marker([
+                latitude,
+                longitude
+            ]).addTo(operatorMap);
+
+            const popup =
+                document.createElement("div");
+
+            const title =
+                operatorCreateElement(
+                    "strong",
+                    item.title || "Оқиға"
+                );
+
+            const address =
+                operatorCreateElement(
+                    "p",
+                    item.address || ""
+                );
+
+            popup.append(
+                title,
+                address
+            );
+
+            marker.bindPopup(popup);
+
+            operatorMapLayers.push(
+                marker
+            );
+        });
+
+    } catch (error) {
+
+        console.error(
+            "Карта қатесі:",
+            error
+        );
+    }
+}
+
+
+/* ============================================
+   PATROLS ON MAP
+============================================ */
+
+async function operatorShowPatrolsOnMap() {
+
+    try {
+
+        operatorInitializeMap();
+
+        const data = await apiRequest(
+            "/operator/map/patrols"
+        );
+
+        const patrols =
+            Array.isArray(data)
+                ? data
+                : data.items || [];
+
+        patrols.forEach(patrol => {
+
+            const latitude =
+                Number(patrol.latitude);
+
+            const longitude =
+                Number(patrol.longitude);
+
+            if (
+                !Number.isFinite(latitude) ||
+                !Number.isFinite(longitude)
+            ) {
+                return;
+            }
+
+            const marker = L.marker([
+                latitude,
+                longitude
+            ]).addTo(operatorMap);
+
+            marker.bindPopup(
+                "🚔 " +
+                (
+                    patrol.name ||
+                    "Патруль"
+                )
+            );
+
+            operatorMapLayers.push(
+                marker
+            );
+        });
+
+    } catch (error) {
+
+        operatorError(error);
+    }
+}
+
+
+/* ============================================
+   HISTORY
+============================================ */
+
+async function operatorLoadHistory() {
+
+    const search =
+        document.getElementById(
+            "historySearch"
+        )?.value || "";
+
+    const status =
+        document.getElementById(
+            "historyStatus"
+        )?.value || "";
+
+    const params = new URLSearchParams({
+        search,
+        status,
+        limit: 100
+    });
+
+    const table =
+        document.getElementById(
+            "operatorHistoryTable"
+        );
+
+    if (!table) return;
+
+    try {
+
+        const data = await apiRequest(
+            "/operator/history?" +
+            params.toString()
+        );
+
+        const items =
+            Array.isArray(data)
+                ? data
+                : data.items || [];
+
+        table.replaceChildren();
+
+        if (!items.length) {
+
+            const row =
+                document.createElement("tr");
+
+            const cell =
+                document.createElement("td");
+
+            cell.colSpan = 5;
+
+            cell.textContent =
+                "Тарих бос";
+
+            row.appendChild(cell);
+
+            table.appendChild(row);
+
+            return;
+        }
+
+        items.forEach(item => {
+
+            const row =
+                document.createElement("tr");
+
+            [
+                item.id,
+                item.title,
+                item.address,
+                operatorFormatDate(
+                    item.created_at
+                ),
+                operatorStatusText(
+                    item.status
+                )
+            ].forEach(value => {
+
+                const cell =
+                    document.createElement("td");
+
+                cell.textContent =
+                    String(value ?? "");
+
+                row.appendChild(cell);
+            });
+
+            table.appendChild(row);
+        });
+
+    } catch (error) {
+
+        console.error(error);
+    }
+}
+
+
+/* ============================================
+   STATISTICS
+============================================ */
+
+async function operatorLoadStatistics() {
+
+    try {
+
+        const data = await apiRequest(
+            "/operator/statistics"
+        );
+
+        setOperatorText(
+            "statsTotal",
+            data.total || 0
+        );
+
+        setOperatorText(
+            "statsNew",
+            data.new || 0
+        );
+
+        setOperatorText(
+            "statsActive",
+            data.active || 0
+        );
+
+        setOperatorText(
+            "statsCompleted",
+            data.completed || 0
+        );
+
+        operatorRenderStatisticsCharts(
+            data
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Статистика қатесі:",
+            error
+        );
+    }
+}
+
+function operatorRenderStatisticsCharts(data) {
+
+    if (typeof Chart === "undefined") {
+        return;
+    }
+
+    const incidentCanvas =
+        document.getElementById(
+            "incidentChart"
+        );
+
+    if (incidentCanvas) {
+
+        if (operatorIncidentChart) {
+            operatorIncidentChart.destroy();
+        }
+
+        operatorIncidentChart = new Chart(
+            incidentCanvas,
+            {
+                type: "doughnut",
+
+                data: {
+                    labels: [
+                        "Жаңа",
+                        "Орындалуда",
+                        "Аяқталған"
+                    ],
+
+                    datasets: [{
+                        data: [
+                            data.new || 0,
+                            data.active || 0,
+                            data.completed || 0
+                        ],
+
+                        backgroundColor: [
+                            "#087cff",
+                            "#ffb020",
+                            "#12c784"
+                        ]
+                    }]
+                },
+
+                options: {
+                    responsive: true,
+
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: "#ffffff"
+                            }
+                        }
+                    }
+                }
+            }
+        );
+    }
+
+    const typesCanvas =
+        document.getElementById(
+            "incidentTypesChart"
+        );
+
+    if (typesCanvas) {
+
+        if (operatorTypesChart) {
+            operatorTypesChart.destroy();
+        }
+
+        const types =
+            data.incident_types || {};
+
+        operatorTypesChart = new Chart(
+            typesCanvas,
+            {
+                type: "bar",
+
+                data: {
+                    labels: Object.keys(types),
+
+                    datasets: [{
+                        label: "Оқиғалар саны",
+
+                        data: Object.values(types),
+
+                        backgroundColor: "#087cff"
+                    }]
+                },
+
+                options: {
+                    responsive: true,
+
+                    scales: {
+                        x: {
+                            ticks: {
+                                color: "#ffffff"
+                            }
+                        },
+
+                        y: {
+                            beginAtZero: true,
+
+                            ticks: {
+                                color: "#ffffff"
+                            }
+                        }
+                    },
+
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: "#ffffff"
+                            }
+                        }
+                    }
+                }
+            }
+        );
+    }
 }
