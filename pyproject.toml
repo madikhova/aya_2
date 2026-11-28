@@ -20,6 +20,7 @@ ignore = ["E501", "S101", "B008", "S608", "S104", "S110", "B904"]
 "app/seed.py" = ["S311", "S105"]
 "app/config.py" = ["S105"]
 "scripts/*" = ["S105", "S106", "S310"]
+"loadtest/*" = ["S310"]
 
 [tool.coverage.run]
 source = ["app"]
