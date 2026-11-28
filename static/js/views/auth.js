@@ -6,6 +6,10 @@ const DEMO = [
   ['Азамат', 'citizen@qamqor.kz'], ['Оператор', 'operator@qamqor.kz'],
   ['Патруль', 'patrol12@qamqor.kz'], ['Әкімші', 'admin@qamqor.kz'],
 ];
+const PATROL_CREWS = [
+  ['№12 Алмалы', 'patrol12@qamqor.kz'], ['№3 Медеу', 'patrol3@qamqor.kz'],
+  ['№7 Бостандық', 'patrol7@qamqor.kz'], ['№9 Әуезов', 'patrol9@qamqor.kz'],
+];
 
 function feature(ic, color, title, text) {
   return h('div', { class: 'feature' }, h('span', { class: 'fi', style: { background: color + '22', color } }, icon(ic)),
@@ -64,11 +68,22 @@ export async function loginView(root) {
   }, form.el, submit,
   h('a', { class: 'btn ghost block', href: '#/register' }, 'Тіркелу'));
 
+  const fill = (email) => { form.inputs.email.value = email; form.inputs.password.value = 'Qamqor2026'; submit.focus(); };
+  // «Патруль» басқанда экипажды таңдау тізімі шығады (әр экипаж — жеке аккаунт)
+  const crews = h('div', { class: 'crew-pick hidden' }, h('span', { class: 'muted small' }, 'Экипаж:'),
+    PATROL_CREWS.map(([label, email]) => h('button', {
+      class: 'btn sm ghost', type: 'button',
+      onclick: (e) => { crews.querySelectorAll('button').forEach((b) => b.classList.remove('primary')); e.currentTarget.classList.add('primary'); fill(email); },
+    }, label)));
   const demo = h('div', { class: 'demo-box' }, h('div', {}, 'Демо-аккаунттар (құпиясөз: Qamqor2026):'),
     DEMO.map(([label, email]) => h('button', {
       class: 'btn sm ghost', type: 'button',
-      onclick: () => { form.inputs.email.value = email; form.inputs.password.value = 'Qamqor2026'; submit.focus(); },
-    }, label)));
+      onclick: () => {
+        fill(email);
+        crews.classList.toggle('hidden', email !== 'patrol12@qamqor.kz');
+        if (email === 'patrol12@qamqor.kz') crews.querySelector('button').click();
+      },
+    }, label)), crews);
 
   authLayout(root, cfg, 'Жүйеге кіру', 'Email және құпиясөзді енгізіңіз',
     h('div', { class: 'card stack' }, el, demo,
