@@ -1,0 +1,36 @@
+groups:
+  - name: qamqor
+    rules:
+      - alert: QamqorDown
+        expr: up{job="qamqor"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "QAMQOR недоступен более 1 минуты"
+
+      - alert: QamqorHigh5xxRate
+        expr: sum(rate(qamqor_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(qamqor_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Доля ответов 5xx выше 5%"
+
+      - alert: QamqorSlowRequests
+        expr: histogram_quantile(0.95, sum by (le) (rate(qamqor_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 времени ответа больше 1 секунды"
+
+      - alert: QamqorLoginBruteforce
+        expr: increase(qamqor_events_total{event="login_failed"}[5m]) > 30
+        labels: { severity: warning }
+        annotations:
+          summary: "Много неудачных входов — возможен перебор паролей"
+
+      - alert: QamqorManyNewIncidents
+        expr: qamqor_incidents{status="new"} > 20
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Более 20 необработанных обращений дольше 10 минут"

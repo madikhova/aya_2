@@ -1,0 +1,35 @@
+# Render Blueprint: веб-сервис из Dockerfile + управляемый PostgreSQL.
+# Render Dashboard → New → Blueprint → выбрать репозиторий.
+services:
+  - type: web
+    name: qamqor
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeploy: false          # деплой запускает CI после зелёных тестов (deploy hook)
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: METRICS_TOKEN
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: EMERGENCY_PHONE
+        value: "+77021472239"
+      - key: WHATSAPP_PHONE
+        value: "+77021472239"
+      - key: SEED_DEMO
+        value: "true"          # для защиты проекта; в реальной эксплуатации — false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: qamqor-db
+          property: connectionString
+
+databases:
+  - name: qamqor-db
+    plan: free
+    databaseName: qamqor
+    user: qamqor

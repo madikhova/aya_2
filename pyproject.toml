@@ -1,0 +1,26 @@
+[project]
+name = "qamqor"
+version = "2.0.0"
+description = "QAMQOR 2.0 — полицияға оқиға туралы хабарлау және 102 шақыруларын басқару жүйесі"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+extend-exclude = ["static", "instance", "logs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "S"]
+# E501: длина строк; S101: assert в тестах; B008: вызовы в аргументах по умолчанию;
+# S608: SQL собирается только из констант кода, значения — через плейсхолдеры (см. docs/ARCHITECTURE.md)
+ignore = ["E501", "S101", "B008", "S608", "S104", "S110", "B904"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106", "S311"]
+"app/seed.py" = ["S311", "S105"]
+"app/config.py" = ["S105"]
+"scripts/*" = ["S105", "S106", "S310"]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/seed.py"]

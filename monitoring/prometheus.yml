@@ -1,0 +1,25 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: qamqor
+    metrics_path: /api/metrics
+    authorization:
+      type: Bearer
+      credentials: local-metrics-token   # должно совпадать с METRICS_TOKEN приложения
+    static_configs:
+      - targets: ["app:8000"]
+
+  # Для облачного деплоя (Render) раскомментируйте и укажите свой домен и токен:
+  # - job_name: qamqor-render
+  #   scheme: https
+  #   metrics_path: /api/metrics
+  #   authorization:
+  #     type: Bearer
+  #     credentials: <METRICS_TOKEN>
+  #   static_configs:
+  #     - targets: ["qamqor.onrender.com"]
