@@ -58,10 +58,11 @@ docker compose up -d --build
 ## Тесттер
 
 ```bash
-pytest                                  # 118 тест: unit + integration
+pytest                                  # 118 тест: unit + integration (қамту 91,4%)
 pytest --cov=app --cov-report=term      # қамту пайызымен
 python scripts/smoke_test.py http://localhost:5000   # іске қосылған серверді тексеру
 k6 run loadtest/k6.js                   # жүктеме тесті (PROFILE=smoke|load|stress)
+python loadtest/python_load.py http://localhost:5000 50 45   # k6 жоқ болса
 ```
 
 Толығырақ — [docs/TESTING.md](docs/TESTING.md).
@@ -103,7 +104,10 @@ qamqor/
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | архитектура, дерекқор сұлбасы, өтініштің өмірлік циклі, қауіпсіздік, логтау және мониторинг |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | орнату, орта айнымалылары, Render-ге деплой, бұлттағы мониторинг |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | әр рөлге арналған пайдаланушы нұсқаулығы |
-| [docs/TESTING.md](docs/TESTING.md) | тестілеу стратегиясы, жүктеме тесті |
+| [docs/TESTING.md](docs/TESTING.md) | тестілеу стратегиясы, кодтың қамтылуы (91,4%) |
+| [docs/LOAD_TEST.md](docs/LOAD_TEST.md) | жүктеме және стресс-тест нәтижелері |
+| [docs/WEEKLY_REPORTS.md](docs/WEEKLY_REPORTS.md) | 15 аптаның есептері |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | тармақтар, коммиттер, pull request ережелері |
 | [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) | мақсаттар, көлем, командадағы рөлдер, апталық жоспар, тармақтау және код стилі |
 
 ## Талаптарға сәйкестік
@@ -121,12 +125,12 @@ qamqor/
 | Іздеу және сүзгі | өтініштер, пайдаланушылар, патрульдер, камералар, аудит |
 | Сұрыптау және беттеу | `app/listing.py`, сұрыптау тек ақ тізім бойынша |
 | Логтау және мониторинг | JSON-логтар, дерекқордағы аудит, `/api/metrics`, `/api/health`, Grafana, ескертулер |
-| Тесттер | 118 pytest-тест, CI-да PostgreSQL-ге қарсы smoke, k6 |
+| Тесттер | 118 pytest-тест, кодтың 91,4%-ы қамтылған, CI-да PostgreSQL-ге қарсы smoke |
 | Қауіпсіздік | scrypt, енгізуді тазалау, параметрленген сұраулар, CSP, CSRF, rate limit, файлдарды қолтаңба бойынша тексеру |
 | Деплой | `render.yaml` + CI-дан deploy hook |
 | Docker | `Dockerfile`, `docker-compose.yml` |
 | CI/CD | `.github/workflows/ci.yml` |
-| Жүктеме тесті | `loadtest/k6.js` (smoke / load / stress) |
+| Жүктеме тесті | `loadtest/k6.js`, `loadtest/python_load.py`; 50 VU: p95 = 28,6 мс, қателер 0% |
 
 ## Авторы
 

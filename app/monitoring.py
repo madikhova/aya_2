@@ -93,7 +93,7 @@ class Metrics:
             lines += ["# HELP qamqor_http_request_duration_seconds Request latency",
                       "# TYPE qamqor_http_request_duration_seconds histogram"]
             for e in sorted(self.latency_count):
-                for edge, cnt in zip(self.BUCKETS, self.latency_buckets[e]):
+                for edge, cnt in zip(self.BUCKETS, self.latency_buckets[e], strict=True):
                     lines.append(f'qamqor_http_request_duration_seconds_bucket{{endpoint="{e}",le="{edge}"}} {cnt}')
                 lines.append(f'qamqor_http_request_duration_seconds_bucket{{endpoint="{e}",le="+Inf"}} {self.latency_count[e]}')
                 lines.append(f'qamqor_http_request_duration_seconds_sum{{endpoint="{e}"}} {self.latency_sum[e]:.4f}')

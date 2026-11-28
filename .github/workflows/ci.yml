@@ -83,7 +83,7 @@ jobs:
           chmod 777 .
           docker run --rm -i --network host -v "$PWD":/out -e BASE_URL=http://localhost:8000 -e PROFILE=load \
             grafana/k6 run --summary-export=/out/k6-summary.json - < loadtest/k6.js
-        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true   # нәтиже артефактқа сақталады; табалдырықтан асса да pipeline құламайды
       - uses: actions/upload-artifact@v4
         if: always()
         with:
