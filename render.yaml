@@ -7,7 +7,7 @@ services:
     plan: free
     region: frankfurt
     healthCheckPath: /api/health
-    autoDeploy: false          # деплой запускает CI после зелёных тестов (deploy hook)
+    autoDeploy: true           # main-ге әр push-тан кейін Render өзі қайта деплой жасайды
     envVars:
       - key: APP_ENV
         value: production
