@@ -3,7 +3,7 @@ import { get, patch } from '../api.js';
 import { state, hashQuery, setHashQuery } from '../store.js';
 import {
   h, clear, icon, badge, prioBadge, patrolBadge, typeIcon, timeAgo, pagination, empty, toast, showError,
-  STATUS_ACTION, PATROL_STATUS, beep, newItemsWatcher, unreadBadge,
+  STATUS_ACTION, PATROL_STATUS, beep, newItemsWatcher, unreadBadge, notify,
 } from '../ui.js';
 
 const NEXT = { assigned: 'en_route', en_route: 'on_scene', on_scene: 'resolved' };
@@ -58,6 +58,7 @@ export async function patrolView(root) {
   const watchTasks = newItemsWatcher((fresh) => {
     beep();
     fresh.forEach((i) => toast(`Жаңа тапсырма №${i.number}: ${i.type_name}, ${i.address}`, 'error'));
+    notify(`Жаңа тапсырма №${fresh[0].number}`, `${fresh[0].type_name}, ${fresh[0].address}`, { url: `/incidents/${fresh[0].id}`, tag: 'new-task' });
     document.title = '🚨 Жаңа тапсырма — QAMQOR';
     setTimeout(() => { document.title = 'QAMQOR 2.0'; }, 8000);
   });

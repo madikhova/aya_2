@@ -5,7 +5,7 @@ services:
     name: qamqor
     runtime: docker
     plan: free
-    region: oregon
+    region: oregon             # дерекқормен бір аймақта болуы міндетті
     healthCheckPath: /api/health
     autoDeploy: true           # main-ге әр push-тан кейін Render өзі қайта деплой жасайды
     envVars:

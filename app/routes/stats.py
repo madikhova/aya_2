@@ -92,6 +92,106 @@ def summary():
     })
 
 
+# ---------------------------------------------------------------- жауап беру уақыты
+
+STAGES = (
+    ("accept", "accepted", "Оператордың қабылдауы"),            # өтініш → оператор қабылдады
+    ("dispatch", "assigned", "Патрульдің тағайындалуы"),  # өтініш → патруль тағайындалды
+    ("depart", "en_route", "Жолға шығу"),          # өтініш → патруль жолға шықты
+    ("arrive", "on_scene", "Оқиға орнына келу"),   # өтініш → патруль келді
+    ("resolve", "resolved", "Өтініштің жабылуы"),             # өтініш → жабылды
+)
+TARGET_ARRIVE_MIN = 15  # норматив: 15 минут ішінде оқиға орнына жету
+
+
+def _stats(values: list[float]) -> dict:
+    if not values:
+        return {"count": 0, "avg": None, "median": None, "p90": None, "min": None, "max": None}
+    v = sorted(values)
+    n = len(v)
+    median = v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+    return {"count": n, "avg": round(sum(v) / n, 1), "median": round(median, 1),
+            "p90": round(v[min(n - 1, int(round(0.9 * (n - 1))))], 1), "min": round(v[0], 1), "max": round(v[-1], 1)}
+
+
+@bp.get("/stats/response-times")
+@roles_required("operator", "admin")
+def response_times():
+    """Өтініш түскеннен бастап әр кезеңге дейінгі уақыт (минут): орташа, медиана, 90-перцентиль."""
+    where, d_from, d_to = _filters()
+    db = get_db()
+    incidents = db.query(
+        f"SELECT i.id, i.created_at, i.priority, COALESCE(i.district, '—') AS district, p.call_sign AS patrol "
+        f"FROM incidents i LEFT JOIN patrols p ON p.id = i.patrol_id{where.sql}", where.params)
+    by_id = {r["id"]: r for r in incidents}
+    if by_id:
+        events = db.query(
+            f"SELECT e.incident_id, e.status, MIN(e.created_at) AS at FROM incident_events e "
+            f"JOIN incidents i ON i.id = e.incident_id{where.sql} GROUP BY e.incident_id, e.status", where.params)
+    else:
+        events = []
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    first = {}
+    for e in events:
+        first.setdefault(e["incident_id"], {})[e["status"]] = e["at"]
+
+    def minutes(inc, status):
+        at = first.get(inc["id"], {}).get(status)
+        if not at:
+            return None
+        return max(0.0, (datetime.strptime(at, fmt) - datetime.strptime(inc["created_at"], fmt)).total_seconds() / 60)
+
+    stages = []
+    for key, status, label in STAGES:
+        vals = [m for inc in incidents if (m := minutes(inc, status)) is not None]
+        stages.append({"key": key, "status": status, "label": label, **_stats(vals)})
+
+    def grouped(field):
+        groups: dict[str, list[float]] = {}
+        for inc in incidents:
+            m = minutes(inc, "on_scene")
+            if m is not None and inc[field]:
+                groups.setdefault(inc[field], []).append(m)
+        rows = [{"name": k, **_stats(v)} for k, v in groups.items()]
+        return sorted(rows, key=lambda r: r["avg"])
+
+    arrivals = [m for inc in incidents if (m := minutes(inc, "on_scene")) is not None]
+    within = sum(1 for m in arrivals if m <= TARGET_ARRIVE_MIN)
+    buckets = [("0–5", 0, 5), ("5–10", 5, 10), ("10–15", 10, 15), ("15–30", 15, 30), ("30+", 30, 10 ** 9)]
+    return jsonify({
+        "period": {"from": d_from.isoformat(), "to": d_to.isoformat()},
+        "total_incidents": len(incidents),
+        "stages": stages,
+        "target_minutes": TARGET_ARRIVE_MIN,
+        "within_target_pct": round(within * 100 / len(arrivals), 1) if arrivals else None,
+        "histogram": [{"range": name, "count": sum(1 for m in arrivals if lo <= m < hi)} for name, lo, hi in buckets],
+        "by_priority": grouped("priority"),
+        "by_district": grouped("district"),
+        "by_patrol": grouped("patrol"),
+    })
+
+
+# ---------------------------------------------------------------- жылу картасы
+
+PRIORITY_WEIGHT = {"low": 0.4, "medium": 0.6, "high": 0.85, "critical": 1.0}
+
+
+@bp.get("/stats/heatmap")
+@roles_required("operator", "admin")
+def heatmap():
+    """Оқиғалар нүктелері [lat, lng, салмақ] — салмақ басымдыққа байланысты."""
+    where, d_from, d_to = _filters()
+    if type_id := request.args.get("type_id"):
+        if not type_id.isdigit():
+            raise bad_request("type_id бүтін сан болуы керек")
+        where.add("i.type_id = ?", int(type_id))
+    where.add("i.lat IS NOT NULL")
+    rows = get_db().query(f"SELECT i.lat, i.lng, i.priority FROM incidents i{where.sql} LIMIT 5000", where.params)
+    points = [[r["lat"], r["lng"], PRIORITY_WEIGHT.get(r["priority"], 0.5)] for r in rows]
+    return jsonify({"period": {"from": d_from.isoformat(), "to": d_to.isoformat()}, "count": len(points),
+                    "points": points})
+
+
 def _csv_safe(value) -> str:
     """Защита от CSV/формульных инъекций при открытии отчёта в Excel."""
     s = "" if value is None else str(value)

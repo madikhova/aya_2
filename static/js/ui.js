@@ -1,7 +1,12 @@
+import { t } from './i18n.js';
 // UI-помощники. Все пользовательские данные выводятся через textContent (h() создаёт TextNode),
 // innerHTML используется только для статических SVG-иконок из этого файла.
 
 const ICONS = {
+  mail: 'M4 6h16v12H4zM4 6l8 7 8-7',
+  key: 'M15 7a4 4 0 1 1-3.9 4.9L3 20v-3h3v-3h3l2.1-2.1A4 4 0 0 1 15 7zM16 10h.01',
+  flame: 'M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z',
+  timer: 'M12 9v4l3 2M9 2h6M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
@@ -146,6 +151,26 @@ export function toast(message, type = 'info') {
   const el = h('div', { class: `toast ${type}`, role: type === 'error' ? 'alert' : 'status' }, message);
   document.getElementById('toasts').append(el);
   setTimeout(() => el.remove(), type === 'error' ? 6000 : 3500);
+}
+
+// ---------------------------------------------------------------- браузер хабарламалары (Notification API)
+
+export const notifySupported = () => 'Notification' in window;
+export const notifyPermission = () => (notifySupported() ? Notification.permission : 'unsupported');
+
+export async function requestNotifications() {
+  if (!notifySupported()) return 'unsupported';
+  try { return await Notification.requestPermission(); } catch { return Notification.permission; }
+}
+
+/** Жүйелік хабарлама (браузер рұқсат берсе). Басқанда керекті бет ашылады. */
+export function notify(title, body, { url, tag } = {}) {
+  if (!notifySupported() || Notification.permission !== 'granted') return false;
+  try {
+    const n = new Notification(t(title), { body: t(body), tag, icon: '/static/img/logo.svg', badge: '/static/img/logo.svg' });
+    n.onclick = () => { window.focus(); if (url) location.hash = url; n.close(); };
+    return true;
+  } catch { return false; } // мысалы, Android Chrome-да тек Service Worker арқылы
 }
 
 export function showError(err) {

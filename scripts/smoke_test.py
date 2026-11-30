@@ -69,6 +69,20 @@ def main():
     expect(st == 200, f"admin system (database={sysinfo.get('database')})")
     st, _ = call("GET", "/api/admin/users", op)
     expect(st == 403, "RBAC: operator cannot access admin")
+
+    # v2.1: жауап уақыты, жылу картасы, патруль қозғалысы, хаттар, құпиясөзді қалпына келтіру, 2FA
+    st, rt = call("GET", "/api/stats/response-times", op)
+    expect(st == 200 and len(rt["stages"]) == 5, "response-times report")
+    st, heat = call("GET", "/api/stats/heatmap", op)
+    expect(st == 200 and heat["count"] >= 1, "heatmap points")
+    st, pats = call("GET", "/api/patrols", op)
+    expect(st == 200 and all("moving" in p for p in pats["items"]), "patrol movement fields")
+    st, _ = call("POST", "/api/auth/password/forgot", body={"email": "nurlan@example.kz"})
+    expect(st == 200, "password forgot")
+    st, mails = call("GET", "/api/admin/emails", adm)
+    expect(st == 200 and mails["meta"]["total"] >= 1, "email outbox")
+    st, mfa = call("GET", "/api/auth/2fa", op)
+    expect(st == 200 and mfa["enabled"] is False, "2fa status")
     print("SMOKE TEST PASSED")
 
 

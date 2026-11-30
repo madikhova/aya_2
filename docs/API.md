@@ -60,6 +60,14 @@
 | POST | `/auth/logout` | кіргендер | токенді кері қайтарады, cookie-ді тазалайды |
 | GET | `/auth/me` | кіргендер | ағымдағы пайдаланушы (patrol рөлі үшін + `patrol`) |
 | PATCH | `/auth/me` | кіргендер | `full_name?`, `phone?`, құпиясөзді ауыстыру үшін `current_password` + `new_password` |
+| POST | `/auth/login` (2FA) | барлығы | 2FA қосулы болса, сессия берілмейді: `{mfa_required: true, mfa_token}` (5 минуттық аралық токен) |
+| POST | `/auth/login/2fa` | барлығы | `mfa_token`, `code` (6 сан) → `{user, access_token, csrf_token}`. Қате код — 400 `invalid_code`; аралық токен бір рет қана жарайды |
+| GET | `/auth/2fa` | кіргендер | `{enabled, pending}` |
+| POST | `/auth/2fa/setup` | кіргендер | жаңа құпия кілт: `{secret, otpauth_uri}` (base32, TOTP / RFC 6238, SHA1, 6 сан, 30 с) |
+| POST | `/auth/2fa/enable` | кіргендер | `code` — қосымшадағы код; дұрыс болса 2FA қосылады |
+| POST | `/auth/2fa/disable` | кіргендер | `password`, `code` — екеуі де дұрыс болса өшіріледі |
+| POST | `/auth/password/forgot` | барлығы | `email` → әрқашан бірдей жауап (email-дің тіркелгенін ашпайды); тіркелген болса, 30 минуттық сілтеме хатпен жіберіледі. IP-ге минутына 5 сұрау |
+| POST | `/auth/password/reset` | барлығы | `token`, `new_password` → құпиясөз өзгереді; токен бір рет қолданылады, дерекқорда тек SHA-256 хеші сақталады |
 
 Ережелер: email — дұрыс формат; құпиясөз — ≥ 8 таңба, әріптер мен сандар; телефон `+7XXXXXXXXXX` түріне келтіріледі. Артық өрістер (мысалы, `role`) 422 кодымен қабылданбайды.
 
@@ -77,7 +85,7 @@ curl -s -X POST localhost:5000/api/auth/login -H 'Content-Type: application/json
 |---|---|---|---|
 | GET | `/incidents` | барлық рөлдер | тізім. Азамат өзінікін, патруль өзіне тағайындалғанды, оператор/әкімші барлығын көреді |
 | GET | `/incidents/counts` | барлық рөлдер | мәртебелер бойынша саны + `all` |
-| GET | `/incidents/{id}` | көрінуі бойынша | карточка + `events` (тарих), `attachments`, `allowed_transitions` |
+| GET | `/incidents/{id}` | көрінуі бойынша | карточка + `events` (тарих), `attachments`, `allowed_transitions`. Мәртебесі `en_route` болса: `patrol_moving`, `patrol_eta_seconds` және патрульдің ағымдағы `patrol_lat/lng` |
 | POST | `/incidents` | citizen, operator, admin | құру. Денесі: `type_id`, `address`, `description`, `district?`, `lat?`, `lng?` → 201 |
 | PATCH | `/incidents/{id}/status` | operator, admin, patrol | `status`, `note?`. Рұқсат етілген ауысулар — төменде |
 | PATCH | `/incidents/{id}/priority` | operator, admin | `priority` |
@@ -120,7 +128,7 @@ curl -s "localhost:5000/api/incidents?q=абай&status=open&sort=priority&order
 
 | Әдіс | Жол | Қатынау | Сипаттама |
 |---|---|---|---|
-| GET | `/patrols` | operator, admin | `q`, `status` (`free`/`busy`/`offline`), `district`; сұрыптау `call_sign`, `district`, `status`, `updated_at`. `near_lat`+`near_lng` берілсе, `distance_km`, `eta_min` қосылады, бос және жақын экипаждар бірінші тұрады |
+| GET | `/patrols` | operator, admin | `q`, `status` (`free`/`busy`/`offline`), `district`; сұрыптау `call_sign`, `district`, `status`, `updated_at`. `near_lat`+`near_lng` берілсе, `distance_km`, `eta_min` қосылады, бос және жақын экипаждар бірінші тұрады. «Жолда» патрульдер үшін: `moving`, `target_lat/lng`, `eta_seconds`, `route_progress`, `incident_number` (орын жол уақытына қарай есептеледі; құрылғы GPS жіберсе — `gps: true` және нақты координата) |
 | POST | `/patrols` | admin | `call_sign`, `district`, `user_id?` (patrol рөліндегі пайдаланушы), `status?`, `lat?`, `lng?` |
 | PATCH | `/patrols/{id}` | admin | жоғарыдағы кез келген өрістер |
 | DELETE | `/patrols/{id}` | admin | 204; патрульдің өтініштер тарихы болса 409 |
@@ -140,6 +148,7 @@ curl -s "localhost:5000/api/incidents?q=абай&status=open&sort=priority&order
 | POST / PATCH / DELETE | `/admin/cameras[/{id}]` | `code`, `address`, `lat`, `lng`, `stream_url?` (http/https/rtsp; `.mp4`/`.webm` сілтемесі интерфейсте ойнатылады), `is_active` |
 | GET | `/admin/audit-logs` | `action`, `user_id`, `q`; сұрыптау `created_at`, `action` |
 | GET | `/admin/system` | күй: ДҚ түрі, санағыштар, процесс метрикалары |
+| GET | `/admin/emails` | хаттар журналы: `kind` (`incident_status`/`password_reset`), `q`; сұрыптау `created_at`, `kind`; жауапта `smtp_configured` |
 
 Барлық `/admin/*` — тек `admin` рөлі.
 
@@ -149,6 +158,8 @@ curl -s "localhost:5000/api/incidents?q=абай&status=open&sort=priority&order
 |---|---|---|---|
 | GET | `/stats/summary` | operator, admin | `date_from`, `date_to` (әдепкі соңғы 30 күн, ең көбі 1 жыл), `district`. Қайтарады: `total`, `by_type`, `by_status`, `by_district`, `by_day`, `avg_response_minutes` (құрылғаннан келгенге дейін), `avg_rating` |
 | GET | `/stats/export.csv` | operator, admin | сол сүзгілер, CSV (`;`, UTF-8 BOM, формула-инъекциялардан қорғау) |
+| GET | `/stats/response-times` | operator, admin | сол сүзгілер. `stages` (accept/dispatch/depart/arrive/resolve: `avg`, `median`, `p90`, `min`, `max`, `count` — минут), `target_minutes` (15), `within_target_pct`, `histogram`, `by_priority`, `by_district`, `by_patrol` |
+| GET | `/stats/heatmap` | operator, admin | сол сүзгілер + `type_id?`. `{count, points: [[lat, lng, салмақ]]}`; салмақ басымдыққа қарай 0.4–1.0 |
 
 ## Анықтамалықтар және қызметтік эндпоинттер
 

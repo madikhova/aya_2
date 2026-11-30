@@ -1,6 +1,6 @@
 # Тестілеу
 
-**Нәтиже:** 118 автотест, барлығы өтеді; `app/` кодының **91,4%** жолы тесттермен қамтылған. Жүктеме тестінде 50 бір мезгілдегі пайдаланушыда қателер **0%**, p95 = **29 мс** (толығырақ — [LOAD_TEST.md](LOAD_TEST.md)).
+**Нәтиже:** 139 автотест, барлығы өтеді; `app/` кодының **92,1%** жолы тесттермен қамтылған. Production ортасындағы k6 жүктеме тестінде (gunicorn + PostgreSQL, 50 пайдаланушы, 18 092 сұрау) қателер **0%**, p95 = **66,1 мс** (толығырақ — [LOAD_TEST.md](LOAD_TEST.md)).
 
 ## Тестілеу деңгейлері
 
@@ -26,23 +26,26 @@ pytest --cov=app --cov-report=html               # қамту есебі htmlcov
 
 | Модуль | Жолдар | Қамтылған | % |
 |---|---|---|---|
-| `app/models.py` | 167 | 167 | 100,0 |
-| `app/routes/auth.py` | 97 | 95 | 97,9 |
-| `app/security.py` | 156 | 152 | 97,4 |
-| `app/validation.py` | 165 | 160 | 97,0 |
-| `app/config.py` | 31 | 30 | 96,8 |
-| `app/listing.py` | 60 | 58 | 96,7 |
-| `app/routes/stats.py` | 133 | 124 | 93,2 |
-| `app/routes/incidents.py` | 336 | 311 | 92,6 |
-| `app/errors.py` | 53 | 49 | 92,5 |
-| `app/monitoring.py` | 134 | 117 | 87,3 |
-| `app/routes/admin.py` | 188 | 162 | 86,2 |
-| `app/db.py` | 77 | 65 | 84,4 |
-| `app/routes/patrols.py` | 116 | 90 | 77,6 |
-| `app/__init__.py` | 75 | 54 | 72,0 |
-| **Барлығы** | **1788** | **1634** | **91,4** |
+| `app/models.py` | 149 | 149 | 100,0 |
+| `app/totp.py` | 36 | 36 | 100,0 |
+| `app/listing.py` | 48 | 47 | 97,9 |
+| `app/tracking.py` | 42 | 41 | 97,6 |
+| `app/security.py` | 145 | 141 | 97,2 |
+| `app/validation.py` | 166 | 161 | 97,0 |
+| `app/config.py` | 30 | 29 | 96,7 |
+| `app/routes/auth.py` | 194 | 186 | 95,9 |
+| `app/routes/stats.py` | 150 | 142 | 94,7 |
+| `app/mailer.py` | 46 | 42 | 91,3 |
+| `app/errors.py` | 45 | 41 | 91,1 |
+| `app/routes/incidents.py` | 281 | 255 | 90,7 |
+| `app/monitoring.py` | 106 | 94 | 88,7 |
+| `app/routes/admin.py` | 155 | 136 | 87,7 |
+| `app/db.py` | 75 | 64 | 85,3 |
+| `app/routes/patrols.py` | 101 | 77 | 76,2 |
+| `app/__init__.py` | 65 | 48 | 73,8 |
+| **Барлығы** | **1834** | **1689** | **92,1** |
 
-Өлшенген күні: 28.11.2026. `app/seed.py` (демо-деректер) есепке кірмейді. Қамтылмаған жолдардың көбі — тек PostgreSQL-де орындалатын тармақтар (`db.py`) және CLI командасы (`__init__.py`). CI-да `pytest-cov` ресми есепті `coverage.xml` артефакты ретінде сақтайды.
+Өлшенген күні: 30.11.2026. `app/seed.py` (демо-деректер) есепке кірмейді. Қамтылмаған жолдардың көбі — тек PostgreSQL-де орындалатын тармақтар (`db.py`) және CLI командасы (`__init__.py`). CI-да `pytest-cov` ресми есепті `coverage.xml` артефакты ретінде сақтайды.
 
 ## Нені тексереді (таңдамалы)
 
@@ -55,6 +58,13 @@ pytest --cov=app --cov-report=html               # қамту есебі htmlcov
 - `test_logout_revokes_token`, `test_login_rate_limit`, `test_jwt_tampered_rejected`.
 - `test_two_roles_in_one_browser`, `test_csrf_token_is_bound_to_role_session` — бір браузердегі рөлдердің сессиялары тәуелсіз.
 - `test_camera_view_access_is_audited` — камераларға рөл бойынша қатынау және аудитке жазу.
+- `test_totp_matches_rfc6238_vectors` — 2FA кодтары RFC 6238 стандартының ресми мысалдарымен сәйкес; `test_totp_verify_window_and_replay` — бір кодты екі рет қолдануға болмайды.
+- `test_mfa_full_flow` — 2FA қосылған аккаунт: құпиясөзден кейін тек аралық токен беріледі, ол сессия ретінде жарамайды, қате код қабылданбайды, аралық токен бір рет қана қолданылады.
+- `test_password_reset_flow` — тіркелген/тіркелмеген email-ге жауап бірдей, токен дерекқорда тек хеш түрінде, бір рет қолданылады; `test_password_reset_token_expires`.
+- `test_shared_demo_accounts_are_locked` — ортақ демо-аккаунттардың құпиясөзі мен 2FA-сын өзгертуге болмайды.
+- `test_patrol_moves_towards_incident`, `test_real_gps_overrides_simulation` — патрульдің оқиға орнына қарай қозғалысы және нақты GPS-тің басымдығы.
+- `test_response_times_report`, `test_heatmap_points` — жауап беру уақыты есебі (орташа, медиана, норматив) және жылу картасының нүктелері.
+- `test_status_change_emails_citizen`, `test_outbox_queued_and_delivered` — мәртебе өзгергенде азаматқа хат, SMTP арқылы жіберу (жалған сервермен).
 
 ## Жүктеме тестілеуі
 

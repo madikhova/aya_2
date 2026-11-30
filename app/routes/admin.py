@@ -217,6 +217,24 @@ def audit_logs():
         "FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id", where, lp))
 
 
+@bp.get("/admin/emails")
+@roles_required("admin")
+def email_outbox():
+    """Жіберілген хаттар журналы (SMTP бапталмаған болса — хаттар тек осында сақталады)."""
+    lp = parse_list_params({"created_at": "m.created_at", "kind": "m.kind"}, "created_at", "desc", default_per_page=20)
+    where = Where()
+    if kind := request.args.get("kind"):
+        where.add("m.kind = ?", kind)
+    if q := request.args.get("q", "").strip():
+        where.add("(LOWER(m.to_email) LIKE ? ESCAPE '\\' OR LOWER(m.subject) LIKE ? ESCAPE '\\')", like(q), like(q))
+    from ..mailer import smtp_configured
+
+    result = paginate(get_db(), "SELECT m.id, m.to_email, m.subject, m.body, m.kind, m.status, m.error, m.created_at",
+                      "FROM email_outbox m", where, lp)
+    result["smtp_configured"] = smtp_configured()
+    return jsonify(result)
+
+
 @bp.get("/admin/system")
 @roles_required("admin")
 def system_status():
