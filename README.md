@@ -2,6 +2,8 @@
 
 **Қауіпсіз қоғам – бірлескен жауапкершілік.**
 
+🌐 **Тірі сайт:** https://qamqor-2c5u.onrender.com (Render, Docker + PostgreSQL) · демо-құпиясөз `Qamqor2026`
+
 QAMQOR 2.0 — азаматтар полицияға оқиға туралы хабарлайтын веб-жүйе. Азамат өтініш береді, 102 операторы шақыруды қабылдап, патрульге жібереді, патруль тапсырманы орындап, оқиға орнынан есеп береді. Әкімші анықтамалықтарды, пайдаланушыларды басқарады және жүйенің жұмысын бақылайды.
 
 | Рөл | Мүмкіндіктері |
@@ -64,6 +66,32 @@ docker compose up -d --build
 - қосымша — http://localhost:8000
 - Prometheus — http://localhost:9090 (ескерту ережелері: `monitoring/alerts.yml`)
 - Grafana — http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`), «QAMQOR 2.0 — мониторинг» дашборды автоматты түрде қосылады
+
+## Бұлтқа орналастыру (Render)
+
+Сайт Render бұлтында жұмыс істейді: **https://qamqor-2c5u.onrender.com**
+
+- `render.yaml` — Render Blueprint: Docker-контейнердегі веб-сервис (`qamqor`) және басқарылатын PostgreSQL (`qamqor-db`). Екеуі бір аймақта (`oregon`) болуы міндетті, әйтпесе сервис дерекқордың ішкі адресіне қосыла алмайды.
+- `SECRET_KEY` пен `METRICS_TOKEN` Render-де автоматты жасалады, `DATABASE_URL` дерекқордан өзі алынады. Құпия мәндер кодта сақталмайды.
+- `main` тармағына әр merge-тен кейін Render сайтты өзі жаңартады (`autoDeploy: true`). GitHub Actions-тағы **Deploy to Render** қадамы деплойдан кейін `/api/health` арқылы сайттың тірі екенін тексереді (GitHub → Settings → Secrets and variables → Actions → Variables → `APP_URL`).
+- Email-хаттарды нақты жіберу үшін Render-де `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` айнымалыларын қосыңыз; әйтпесе хаттар әкімшінің «Хаттар журналына» ғана жазылады.
+
+Қадамдар — [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Негізгі API адрестері
+
+Барлық API `/api` астында, JSON форматында. Толық тізім — [docs/API.md](docs/API.md).
+
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` — тіркелу, кіру, шығу, профиль. 2FA қосулы болса, `POST /api/auth/login/2fa` арқылы код жіберіледі.
+- `POST /api/auth/password/forgot`, `POST /api/auth/password/reset` — құпиясөзді email арқылы қалпына келтіру.
+- `GET /api/incidents?q=&status=&type_id=&priority=&district=&date_from=&date_to=&sort=&order=&page=&per_page=` — өтініштер: іздеу, сүзгі, сұрыптау және беттеу; `POST /api/incidents` — жаңа өтініш.
+- `PATCH /api/incidents/{id}/status`, `POST /api/incidents/{id}/assign` — мәртебе және патрульді тағайындау; `/messages`, `/attachments`, `/rate` — чат, файлдар, баға.
+- `GET /api/patrols?near_lat=&near_lng=` — патрульдер, қашықтығы және келу уақыты; `PATCH /api/patrols/me/location` — патрульдің GPS-і.
+- `GET /api/stats/summary`, `/api/stats/response-times`, `/api/stats/heatmap`, `/api/stats/export.csv` — статистика, жауап уақыты, жылу картасы, CSV.
+- `/api/admin/users`, `/api/admin/incident-types`, `/api/admin/cameras`, `/api/admin/audit-logs`, `/api/admin/emails`, `/api/admin/system` — әкімші API-лері.
+- `GET /api/health` — сервер мен дерекқордың күйі; `GET /api/metrics` — Prometheus метрикалары.
+
+Қорғалған API-лер HttpOnly cookie (браузер) немесе `Authorization: Bearer <token>` тақырыбы арқылы жұмыс істейді; cookie-мен өзгертетін сұрауларға `X-CSRF-Token` керек.
 
 ## Тесттер
 
@@ -137,10 +165,18 @@ qamqor/
 | Логтау және мониторинг | JSON-логтар, дерекқордағы аудит, `/api/metrics`, `/api/health`, Grafana, ескертулер |
 | Тесттер | 139 pytest-тест, кодтың 92,1%-ы қамтылған, CI-да PostgreSQL-ге қарсы smoke |
 | Қауіпсіздік | scrypt, 2FA (TOTP), құпиясөзді қауіпсіз қалпына келтіру, енгізуді тазалау, параметрленген сұраулар, CSP, CSRF, rate limit, файлдарды қолтаңба бойынша тексеру |
-| Деплой | `render.yaml` + CI-дан deploy hook |
+| Деплой | Render: https://qamqor-2c5u.onrender.com, `render.yaml` (Blueprint), `main`-ден автоматты деплой |
 | Docker | `Dockerfile`, `docker-compose.yml` |
 | CI/CD | `.github/workflows/ci.yml` |
 | Жүктеме тесті | `loadtest/k6.js` (CI-да, PostgreSQL): 50 VU, 18 092 сұрау, p95 = 66,1 мс, қателер 0% |
+
+## Маңызды шектеулер
+
+- Бұл — оқу жобасы. «102» және WhatsApp батырмалары демо-нөмірге (`EMERGENCY_PHONE`) апарады, нақты полиция қызметіне қосылмаған. Шұғыл жағдайда **102** нөміріне тікелей қоңырау шалыңыз.
+- Бейнебақылау камералары — демонстрацияға арналған модельдеу; нақты қала камераларына қосылмаған.
+- Render тегін тарифінде сервис 15 минут сұраусыз тұрса «ұйықтайды» (алғашқы ашылу 30–60 с), тегін дерекқор 30 күннен кейін өшіріледі, жүктелген файлдар қайта деплойда жоғалады.
+- Ортақ демо-аккаунттардың (`...@qamqor.kz`) құпиясөзі мен 2FA-сын өзгертуге болмайды; бұл мүмкіндіктерді тексеру үшін жаңа аккаунт тіркеңіз.
+- Демо-нұсқада нақты адамдардың жеке деректерін сақтамаңыз.
 
 ## Авторы
 
