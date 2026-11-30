@@ -74,6 +74,14 @@ def issue_token(user: dict) -> tuple[str, str]:
     return token, csrf
 
 
+def issue_mfa_token(user: dict) -> str:
+    """Құпиясөз дұрыс, бірақ 2FA коды әлі енгізілмеген кездегі қысқа мерзімді (5 мин) аралық токен."""
+    now = datetime.now(timezone.utc)
+    claims = {"sub": str(user["id"]), "typ": "mfa", "jti": uuid.uuid4().hex, "iat": now,
+              "exp": now + timedelta(minutes=5)}
+    return jwt.encode(claims, current_app.config["SECRET_KEY"], algorithm="HS256")
+
+
 def decode_token(token: str) -> dict:
     try:
         return jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
@@ -141,6 +149,8 @@ def _load_current_user():
         raise ApiError(401, "unauthorized", "Жүйеге кіру қажет")
 
     claims = decode_token(token)
+    if claims.get("typ") == "mfa":  # 2FA аралық токені — сессия емес
+        raise ApiError(401, "invalid_token", "Жарамсыз токен")
     db = get_db()
     if db.one("SELECT jti FROM revoked_tokens WHERE jti = ?", (claims["jti"],)):
         raise ApiError(401, "token_revoked", "Сессия аяқталған, қайта кіріңіз")

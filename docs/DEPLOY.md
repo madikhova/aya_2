@@ -50,6 +50,9 @@ flask --app wsgi create-admin admin@example.kz "Аты Жөні"     # құпи�
 | `EMERGENCY_PHONE` | `+77021472239` | «102» батырмасы қоңырау шалатын нөмір (демо) |
 | `WHATSAPP_PHONE` | = `EMERGENCY_PHONE` | «WhatsApp» батырмаларының нөмірі |
 | `WEB_CONCURRENCY`, `GUNICORN_THREADS` | `1`, `8` | gunicorn процестері мен ағындары |
+| `SMTP_HOST`, `SMTP_PORT` | —, `587` | email жіберу (құпиясөзді қалпына келтіру, мәртебе хабарламалары). Берілмесе, хаттар тек «Хаттар журналына» жазылады |
+| `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | — | SMTP логин/құпиясөз және жіберуші. Gmail үшін: `smtp.gmail.com`, 587, «App password» |
+| `SMTP_TLS` | `true` | 587-портта STARTTLS; 465-порт болса SSL автоматты қолданылады |
 
 Дерекқор сұлбасы іске қосқанда автоматты түрде құрылады (`CREATE TABLE IF NOT EXISTS`).
 

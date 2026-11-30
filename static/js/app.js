@@ -1,21 +1,24 @@
 // Точка входа SPA: роутер на hash, каркас (боковое меню на десктопе / нижняя навигация на мобильных).
 import { get, post, setTabRole } from './api.js';
 import { state, navigate, homeFor } from './store.js';
-import { h, clear, icon, initials, ROLE, spinner, toast, showError } from './ui.js';
-import { loginView, registerView } from './views/auth.js';
+import { h, clear, icon, initials, ROLE, STATUS, spinner, toast, showError, beep, notify } from './ui.js';
+import { startI18n, langSwitcher } from './i18n.js';
+import { loginView, registerView, forgotView, resetView } from './views/auth.js';
 import { citizenHome, reportView, myRequestsView } from './views/citizen.js';
 import { incidentView } from './views/incident.js';
 import { opsView, camerasView } from './views/operator.js';
 import { mapView } from './views/map.js';
 import { patrolView } from './views/patrol.js';
 import { statsView } from './views/stats.js';
-import { usersView, patrolsAdminView, typesView, camerasAdminView, auditView, systemView } from './views/admin.js';
+import { usersView, patrolsAdminView, typesView, camerasAdminView, auditView, systemView, emailsView } from './views/admin.js';
 import { profileView } from './views/profile.js';
 
 const STAFF = ['operator', 'admin'];
 const ROUTES = [
   ['/login', loginView, null],
   ['/register', registerView, null],
+  ['/forgot', forgotView, null],
+  ['/reset', resetView, null],
   ['/home', citizenHome, ['citizen']],
   ['/report', reportView, ['citizen']],
   ['/requests', myRequestsView, ['citizen']],
@@ -31,6 +34,7 @@ const ROUTES = [
   ['/admin/cameras', camerasAdminView, ['admin']],
   ['/admin/audit', auditView, ['admin']],
   ['/admin/system', systemView, ['admin']],
+  ['/admin/emails', emailsView, ['admin']],
   ['/profile', profileView, ['citizen', 'operator', 'patrol', 'admin']],
 ];
 
@@ -41,7 +45,7 @@ const NAV = {
   admin: [['/ops', 'bell', 'Шақырулар'], ['/map', 'map', 'Карта'], ['/stats', 'chart', 'Статистика'],
     ['—', null, 'Басқару'], ['/admin/users', 'users', 'Пайдаланушылар'], ['/admin/patrols', 'car', 'Патрульдер'],
     ['/admin/types', 'tag', 'Оқиға түрлері'], ['/admin/cameras', 'video', 'Камералар'], ['/admin/audit', 'file', 'Аудит журналы'],
-    ['/admin/system', 'activity', 'Жүйе мониторингі'], ['/profile', 'user', 'Профиль']],
+    ['/admin/system', 'activity', 'Жүйе мониторингі'], ['/admin/emails', 'mail', 'Хаттар журналы'], ['/profile', 'user', 'Профиль']],
 };
 // на мобильных в нижней панели помещается до 5 пунктов
 const MOBILE_NAV = { admin: ['/ops', '/map', '/stats', '/admin/users', '/admin/system'] };
@@ -100,6 +104,7 @@ function shell(path) {
   clearInterval(clockTimer);
   clockTimer = setInterval(tick, 1000);
   const top = h('div', { class: 'topbar-wrap' }, h('header', { class: 'topbar' }, brand(), clock, h('div', { class: 'grow' }),
+    langSwitcher(h),
     h('span', { class: `role-chip role-${u.role}` }, ROLE[u.role]),
     h('a', { class: 'user-chip', href: '#/profile', title: 'Профиль' },
       h('div', { style: { textAlign: 'right' } }, h('div', {}, u.full_name), h('div', { class: 'muted small' }, u.email)),
@@ -110,6 +115,39 @@ function shell(path) {
   const main = h('main', { class: 'main', id: 'main' });
   clear(app, h('div', { class: 'shell' }, sidebar, h('div', {}, top, main)), bottom);
   return main;
+}
+
+// ---------------------------------------------------------------- азаматқа: өтініш мәртебесі өзгергенде хабарлама
+let watch = { userId: null, timer: null, known: null };
+function stopWatch() { clearInterval(watch.timer); watch = { userId: null, timer: null, known: null }; }
+function ensureCitizenWatch() {
+  const u = state.user;
+  if (!u || u.role !== 'citizen') return stopWatch();
+  if (watch.userId === u.id) return;
+  stopWatch();
+  watch.userId = u.id;
+  const poll = async () => {
+    if (!state.user || state.user.id !== watch.userId) return stopWatch();
+    let res;
+    try { res = await get('/incidents', { per_page: 20, sort: 'updated_at', order: 'desc' }); } catch { return; }
+    const now = new Map(res.items.map((i) => [i.id, i]));
+    if (watch.known) {
+      for (const [id, inc] of now) {
+        const before = watch.known.get(id);
+        if (before && before !== inc.status) {
+          beep();
+          const onPage = location.hash.split('?')[0] === `#/incidents/${id}`;
+          if (!onPage) toast(`Өтініш №${inc.number}: ${STATUS[inc.status]}`, 'success');
+          if (document.hidden || !onPage) {
+            notify(`Өтініш №${inc.number}`, STATUS[inc.status], { url: `/incidents/${id}`, tag: `inc-${id}` });
+          }
+        }
+      }
+    }
+    watch.known = new Map([...now].map(([id, i]) => [id, i.status]));
+  };
+  poll();
+  watch.timer = setInterval(poll, 12000);
 }
 
 async function render() {
@@ -124,12 +162,13 @@ async function render() {
 
   if (!route.roles) { // публичные страницы
     clearInterval(clockTimer);
-    if (state.user) return navigate(homeFor(state.user.role));
+    if (state.user && path !== '/reset') return navigate(homeFor(state.user.role));
     clear(app);
     cleanup = await route.view(app, route.params, query);
     return;
   }
-  if (!state.user) return navigate('/login');
+  if (!state.user) { stopWatch(); return navigate('/login'); }
+  ensureCitizenWatch();
   if (!route.roles.includes(state.user.role)) {
     toast('Бұл бетке рұқсатыңыз жоқ', 'error');
     return navigate(homeFor(state.user.role));
@@ -158,6 +197,7 @@ window.addEventListener('auth:expired', () => {
 window.addEventListener('unhandledrejection', (e) => { if (e.reason && e.reason.status !== undefined) showError(e.reason); });
 
 (async function boot() {
+  startI18n();
   app.append(spinner());
   try {
     const me = await get('/auth/me');

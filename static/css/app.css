@@ -521,3 +521,67 @@ canvas.feed, .feed-video video { display: block; width: 100%; height: auto; aspe
   .auth-form-panel { padding-top: 1.2rem; }
 }
 .crew-pick { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .5rem; padding: .5rem; border: 1px dashed var(--line); border-radius: 10px; }
+
+/* ================= v4: тіл, 2FA, хабарламалар, қозғалыс, жылу картасы, жауап уақыты ================= */
+.lang-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--card); flex: none; }
+.lang-switch button { background: transparent; color: var(--muted); border: 0; padding: .32rem .6rem; font: 600 .74rem/1 inherit; letter-spacing: .04em; cursor: pointer; }
+.lang-switch button + button { border-left: 1px solid var(--line); }
+.lang-switch button.active { background: var(--primary); color: #fff; }
+.lang-switch button:hover:not(.active) { color: var(--text); background: var(--card-2); }
+.auth-form-panel { position: relative; }
+.auth-lang { position: absolute; top: 1rem; right: 1rem; z-index: 2; }
+
+.otp-input { font: 700 1.6rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .5em; text-align: center;
+  width: 100%; max-width: 15rem; padding: .55rem .4rem .55rem .9rem; }
+.mfa-hint { display: flex; gap: .6rem; align-items: flex-start; padding: .7rem .8rem; border-radius: 10px;
+  background: #2f6bff1a; border: 1px solid #2f6bff40; color: var(--text); font-size: .9rem; }
+.mfa-hint svg { flex: none; color: var(--primary); }
+.field-error { color: var(--danger); font-size: .86rem; min-height: 1em; }
+.field-error:empty { display: none; }
+.notice { padding: .7rem .9rem; border-radius: 10px; background: var(--card-2); border: 1px solid var(--line); font-size: .9rem;
+  display: flex; gap: .4rem; align-items: flex-start; margin-bottom: 1rem; }
+.notice.success { background: #22c55e1a; border-color: #22c55e55; }
+.steps { margin: 0; padding-left: 1.2rem; display: grid; gap: .7rem; }
+.secret { font: 600 .95rem ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg-2); border: 1px dashed var(--line);
+  padding: .3rem .55rem; border-radius: 8px; letter-spacing: .06em; word-break: break-all; }
+details > summary { cursor: pointer; color: var(--muted); }
+.mail-body { white-space: pre-wrap; font-size: .82rem; background: var(--bg-2); padding: .6rem; border-radius: 8px; margin: .5rem 0 0; max-width: 46rem; }
+
+/* патрульдің қозғалысы */
+.leaflet-marker-icon.moving { transition: transform 1.9s linear; }
+.leaflet-zoom-anim .leaflet-marker-icon.moving { transition: none; }
+.leaflet-marker-icon.moving .pin { box-shadow: 0 0 0 4px #f59e0b66, 0 0 18px #f59e0b; animation: pulse-ring 1.4s ease-out infinite; }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 #f59e0baa; } 100% { box-shadow: 0 0 0 14px #f59e0b00; } }
+.leaflet-tooltip.eta-tip { background: #0e1729ee; color: #fde68a; border: 1px solid #f59e0b; font-weight: 600; font-size: .75rem; box-shadow: none; }
+.leaflet-tooltip.eta-tip::before { border-top-color: #f59e0b; }
+.eta-box { display: flex; gap: .55rem; align-items: center; padding: .55rem .75rem; margin-bottom: .6rem; border-radius: 10px;
+  background: #f59e0b1f; border: 1px solid #f59e0b66; color: #fde68a; font-size: .92rem; }
+.eta-box b { color: #fff; }
+.eta-box svg { color: #f59e0b; }
+
+/* жылу картасы */
+.heat-canvas { position: absolute; top: 0; left: 0; }
+.heat-ctl { display: grid; gap: .35rem; margin: .2rem 0 0 1.6rem; }
+.heat-ctl select { font-size: .85rem; padding: .25rem .4rem; }
+.heat-scale { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #1e3a8a, #2563eb, #22d3ee, #84cc16, #facc15, #f97316, #dc2626); }
+
+/* жауап уақыты */
+.bar-row.stage > span:first-child { min-width: 9.5rem; }
+.histo { display: flex; align-items: flex-end; gap: .7rem; height: 175px; padding-top: .5rem; }
+.histo-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .3rem; font-size: .8rem; }
+.histo-col span { color: var(--muted); white-space: nowrap; }
+.histo-bar { width: 100%; max-width: 46px; min-height: 3px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, #f59e0b, #d97706); }
+table.data.compact td, table.data.compact th { padding: .45rem .6rem; }
+table.data td.ok { color: var(--ok); font-weight: 600; }
+table.data td.warn { color: var(--warn); font-weight: 600; }
+@media (max-width: 720px) {
+  .topbar .lang-switch button { padding: .28rem .42rem; font-size: .68rem; }
+  .auth-lang { top: .6rem; right: .6rem; }
+  .histo { gap: .35rem; }
+}
+.bar-row.stage b { white-space: nowrap; min-width: 4.2rem; text-align: right; }
+@media (max-width: 430px) {
+  .topbar .brand > span { display: none; }
+  .topbar { gap: .45rem; }
+  .topbar .lang-switch button { padding: .26rem .36rem; font-size: .64rem; }
+}

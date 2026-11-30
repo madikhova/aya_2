@@ -1,7 +1,7 @@
 // Статистика және есептер: KPI, динамика (сызықтық график), түрлер бойынша (дөңгелек диаграмма), аудандар.
 import { get } from '../api.js';
 import { getTypes, getDistricts, hashQuery, setHashQuery } from '../store.js';
-import { h, clear, icon, typeStyle, isoDay, select, empty, STATUS } from '../ui.js';
+import { h, clear, icon, typeStyle, isoDay, select, empty, STATUS, PRIORITY } from '../ui.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function s(tag, attrs = {}, ...children) {
@@ -57,6 +57,46 @@ function kpi(iconName, color, value, label) {
     h('div', {}, h('div', { class: 'k-val' }, value), h('div', { class: 'k-lbl' }, label)));
 }
 
+// ---------------------------------------------------------------- жауап беру уақыты
+
+const mins = (v) => (v == null ? '—' : `${v} мин`);
+
+function responseSection(r) {
+  const stages = r.stages;
+  const maxAvg = Math.max(1, ...stages.map((st) => st.avg || 0));
+  const arrive = stages.find((st) => st.key === 'arrive');
+  const accept = stages.find((st) => st.key === 'accept');
+  const maxHist = Math.max(1, ...r.histogram.map((b) => b.count));
+  const table = (title, rows, label = (x) => x) => h('div', { class: 'card' }, h('h3', {}, title),
+    rows.length ? h('table', { class: 'data compact' },
+      h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Орташа'), h('th', {}, 'Медиана'), h('th', {}, 'Саны'))),
+      h('tbody', {}, rows.map((x) => h('tr', {}, h('td', {}, label(x.name)),
+        h('td', { class: x.avg <= r.target_minutes ? 'ok' : 'warn' }, mins(x.avg)), h('td', {}, mins(x.median)), h('td', {}, x.count)))))
+      : empty('Дерек жоқ', 'clock'));
+  return h('section', { class: 'stack', style: { marginTop: '1.25rem' } },
+    h('div', { class: 'page-head', style: { marginBottom: 0 } }, h('h2', {}, icon('timer'), ' Жауап беру уақыты бойынша есеп'),
+      h('span', { class: 'muted small' }, `Норматив: оқиға орнына ${r.target_minutes} минут ішінде жету`)),
+    h('div', { class: 'kpis' },
+      kpi('bell', '#2f6bff', mins(accept.avg), 'Орташа қабылдау уақыты'),
+      kpi('car', '#f59e0b', mins(arrive.avg), 'Орташа келу уақыты'),
+      kpi('clock', '#a78bfa', mins(arrive.median), 'Келу уақытының медианасы'),
+      kpi('check', r.within_target_pct >= 80 ? '#22c55e' : '#e5484d', r.within_target_pct != null ? `${r.within_target_pct}%` : '—',
+        `${r.target_minutes} минут ішінде жеткен`)),
+    h('div', { class: 'grid-2' },
+      h('div', { class: 'card' }, h('h3', {}, 'Кезеңдер (өтініш түскеннен бастап)'),
+        stages.map((st) => h('div', { class: 'bar-row stage' }, h('span', {}, st.label),
+          h('div', { class: 'bar' }, h('span', { style: { width: `${((st.avg || 0) / maxAvg) * 100}%`, background: '#f59e0b' } })),
+          h('b', { title: st.p90 != null ? `90%: ${st.p90} мин` : '' }, mins(st.avg))))),
+      h('div', { class: 'card' }, h('h3', {}, 'Келу уақытының таралуы'),
+        h('div', { class: 'histo' }, r.histogram.map((b) => h('div', { class: 'histo-col' },
+          h('b', {}, b.count),
+          h('div', { class: 'histo-bar', style: { height: `${(b.count / maxHist) * 120}px` } }),
+          h('span', {}, `${b.range} мин`))))),
+      table('Басымдық бойынша', r.by_priority, (n) => PRIORITY[n] || n),
+      table('Аудандар бойынша', r.by_district),
+      table('Патрульдер бойынша', r.by_patrol)));
+}
+
 export async function statsView(root) {
   const [types, districts] = await Promise.all([getTypes(), getDistricts()]);
   const iconById = Object.fromEntries(types.map((t) => [t.id, t.icon]));
@@ -70,7 +110,7 @@ export async function statsView(root) {
   async function load() {
     setHashQuery(p);
     exportLink.href = '/api/stats/export.csv?' + new URLSearchParams(Object.entries(p).filter(([, v]) => v));
-    const d = await get('/stats/summary', p);
+    const [d, rt] = await Promise.all([get('/stats/summary', p), get('/stats/response-times', p)]);
     const items = d.by_type.map((t) => ({ ...t, color: typeStyle(iconById[t.id])[1] }));
     const top = items.slice(0, 3);
     const maxDistrict = Math.max(1, ...d.by_district.map((x) => x.count));
@@ -95,14 +135,15 @@ export async function statsView(root) {
             h('div', { class: 'bar' }, h('span', { style: { width: `${(x.count / maxDistrict) * 100}%` } })), h('b', {}, x.count)))),
         h('div', { class: 'card' }, h('h3', {}, 'Мәртебелер бойынша'),
           Object.entries(d.by_status).filter(([, v]) => v).map(([k, v]) => h('div', { class: 'bar-row' }, h('span', {}, STATUS[k]),
-            h('div', { class: 'bar' }, h('span', { style: { width: `${(v / d.total) * 100}%`, background: '#a78bfa' } })), h('b', {}, v))))));
+            h('div', { class: 'bar' }, h('span', { style: { width: `${(v / d.total) * 100}%`, background: '#a78bfa' } })), h('b', {}, v))))),
+      d.total === 0 ? null : responseSection(rt));
   }
 
   const date = (key, label) => h('input', { type: 'date', value: p[key], 'aria-label': label, onchange: (e) => { p[key] = e.target.value; load().catch(showErr); } });
   const showErr = (e) => clear(body, h('div', { class: 'form-error' }, e.message));
   clear(root,
     h('div', { class: 'page-head' }, h('h1', {}, 'Статистика және есептер'),
-      h('div', { class: 'row' }, exportLink, h('button', { class: 'btn ghost', onclick: () => window.print() }, icon('print'), 'PDF / Басып шығару'))),
+      h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/map?heat=1' }, icon('flame'), 'Жылу картасы'), exportLink, h('button', { class: 'btn ghost', onclick: () => window.print() }, icon('print'), 'PDF / Басып шығару'))),
     h('div', { class: 'toolbar' }, date('date_from', 'Басталуы'), h('span', { class: 'muted' }, '—'), date('date_to', 'Аяқталуы'),
       select([['', 'Алматы қ. (барлығы)'], ...districts.map((x) => [x, x])], p.district, (v) => { p.district = v; load().catch(showErr); }, 'Аудан')),
     body);

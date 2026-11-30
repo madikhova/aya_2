@@ -23,6 +23,7 @@ async function crudPage(root, cfg) {
   async function load() {
     if (cfg.paged !== false) setHashQuery(p);
     const res = await get(cfg.list, cfg.paged === false ? cfg.query : { ...p, per_page: 15, ...(cfg.query || {}) });
+    if (cfg.onLoad) cfg.onLoad(res);
     const cols = [...cfg.columns];
     if (cfg.edit || cfg.remove) {
       cols.push({ key: '_a', label: 'Әрекет', class: 'actions', render: (r) => h('div', { class: 'row', style: { flexWrap: 'nowrap' } },
@@ -197,6 +198,9 @@ const ACTIONS = [
   ['incident_rated', 'Бағаланды'], ['attachment_uploaded', 'Файл жүктелді'], ['user_created', 'Пайдаланушы құрылды'],
   ['user_updated', 'Пайдаланушы өзгерді'], ['patrol_created', 'Патруль құрылды'], ['patrol_updated', 'Патруль өзгерді'],
   ['patrol_status', 'Патруль мәртебесі'], ['report_exported', 'Есеп экспорты'],
+  ['mfa_enabled', '2FA қосылды'], ['mfa_disabled', '2FA өшірілді'], ['login_mfa_required', '2FA коды сұралды'],
+  ['login_mfa_failed', '2FA коды қате'], ['password_reset_requested', 'Құпиясөзді қалпына келтіру сұралды'],
+  ['password_reset', 'Құпиясөз қалпына келтірілді'], ['camera_viewed', 'Камера қаралды'],
 ];
 const ACTION_LABEL = Object.fromEntries(ACTIONS);
 
@@ -213,6 +217,37 @@ export function auditView(root) {
       { key: 'ip', label: 'IP' },
     ],
   });
+}
+
+// ---------------------------------------------------------------- хаттар журналы (email outbox)
+
+const MAIL_KINDS = [['incident_status', 'Өтініш мәртебесі'], ['password_reset', 'Құпиясөзді қалпына келтіру']];
+const MAIL_STATUS = { logged: ['Журналда', 'b-accepted'], queued: ['Кезекте', 'b-assigned'], sent: ['Жіберілді', 's-free'], failed: ['Қате', 'b-new'] };
+
+export async function emailsView(root) {
+  let smtpInfo = h('div');
+  await crudPage(root, {
+    title: 'Хаттар журналы', list: '/admin/emails', search: 'Email немесе тақырып', sortDefault: ['created_at', 'desc'],
+    filters: [['kind', 'Барлық түр', MAIL_KINDS]],
+    onLoad: (res) => {
+      const next = h('div', { class: `notice ${res.smtp_configured ? 'success' : ''}` }, icon('mail'), ' ',
+        res.smtp_configured ? 'SMTP бапталған: хаттар нақты email-ге жіберіледі.'
+          : 'SMTP бапталмаған: хаттар тек осы журналға жазылады. Нақты жіберу үшін Render-де SMTP_HOST, SMTP_USER, SMTP_PASSWORD айнымалыларын қосыңыз.');
+      smtpInfo.replaceWith(next);
+      smtpInfo = next;
+    },
+    columns: [
+      { key: 'created_at', label: 'Уақыты', sortable: true, render: (r) => fmtDate(r.created_at) },
+      { key: 'to_email', label: 'Кімге' },
+      { key: 'subject', label: 'Тақырып', render: (r) => h('details', {}, h('summary', {}, r.subject),
+        h('pre', { class: 'mail-body', 'data-no-i18n': '' }, r.body)) },
+      { key: 'status', label: 'Күйі', render: (r) => {
+        const [label, cls] = MAIL_STATUS[r.status] || [r.status, ''];
+        return h('span', { class: `badge ${cls}`, title: r.error || '' }, label);
+      } },
+    ],
+  });
+  root.querySelector('.page-head')?.after(smtpInfo);
 }
 
 // ---------------------------------------------------------------- мониторинг

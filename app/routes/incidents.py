@@ -8,8 +8,10 @@ from flask import Blueprint, current_app, g, jsonify, request, send_from_directo
 from ..db import get_db, utcnow
 from ..errors import ApiError, bad_request, not_found
 from ..listing import Where, like, paginate, parse_list_params
+from ..mailer import send_email
 from ..monitoring import audit
 from ..security import login_required, roles_required
+from ..tracking import apply_movement
 from ..validation import (OPEN_STATUSES, PRIORITIES, STATUSES, AssignIn, IncidentCreateIn, MessageIn,
                           PriorityIn, RateIn, StatusIn)
 
@@ -114,11 +116,46 @@ def load_incident(incident_id: int) -> dict:
     where = Where()
     where.add("i.id = ?", incident_id)
     scope_where(where)
-    row = get_db().one(f"{INCIDENT_SELECT} {INCIDENT_FROM}{where.sql}", where.params)
+    db = get_db()
+    row = db.one(f"{INCIDENT_SELECT} {INCIDENT_FROM}{where.sql}", where.params)
     if not row:
         # 404 и для чужих обращений — не раскрываем факт существования
         raise not_found("Өтініш")
+    row["patrol_moving"] = False
+    if row["status"] == "en_route" and row["patrol_id"] and row["patrol_lat"] is not None:
+        p = db.one("SELECT id, lat, lng, updated_at FROM patrols WHERE id = ?", (row["patrol_id"],))
+        apply_movement(db, [p])
+        row["patrol_lat"], row["patrol_lng"] = p["lat"], p["lng"]
+        row["patrol_moving"] = p["moving"]
+        row["patrol_eta_seconds"] = p.get("eta_seconds")
     return row
+
+
+# Азаматқа email-хабарлама: мәртебе өзгергенде
+STATUS_EMAIL = {
+    "accepted": "Өтінішіңіз 102 операторымен қабылданды.",
+    "assigned": "Өтінішіңізге патруль тағайындалды.",
+    "en_route": "Патруль оқиға орнына жолға шықты.",
+    "on_scene": "Патруль оқиға орнына келді.",
+    "resolved": "Өтінішіңіз бойынша жұмыс аяқталды. Қызмет сапасын бағалауыңызды сұраймыз.",
+    "rejected": "Өтінішіңіз қабылданбады. Толығырақ ақпаратты өтініш бетінен көріңіз.",
+}
+
+
+def notify_citizen(incident: dict, new_status: str, note: str | None = None):
+    text = STATUS_EMAIL.get(new_status)
+    if not text:
+        return
+    try:
+        citizen = get_db().one("SELECT email, full_name FROM users WHERE id = ?", (incident["citizen_id"],))
+        number = incident["id"] + NUMBER_OFFSET
+        link = f"{request.host_url.rstrip('/')}/#/incidents/{incident['id']}"
+        body = (f"Сәлеметсіз бе, {citizen['full_name']}!\n\n№{number} өтініш: {text}\n"
+                + (f"Түсініктеме: {note}\n" if note else "")
+                + f"\nӨтінішті бақылау: {link}\n\nQAMQOR 2.0 · 102")
+        send_email(citizen["email"], f"QAMQOR 2.0 · №{number} өтініш: мәртебе өзгерді", body, kind="incident_status")
+    except Exception:  # pragma: no cover — хабарлама жіберілмесе де, мәртебе өзгеруі тиіс
+        current_app.logger.exception("notify_citizen failed")
 
 
 def add_event(incident_id: int, status: str, note: str | None = None):
@@ -139,6 +176,7 @@ def set_status(incident: dict, new_status: str, note: str | None = None, extra: 
     db.update("incidents", incident["id"], changes)
     add_event(incident["id"], new_status, note)
     audit("incident_status", "incident", incident["id"], f"{incident['status']}->{new_status}")
+    notify_citizen(incident, new_status, note)
 
 
 def _json():
@@ -281,6 +319,10 @@ def change_status(incident_id):
         # оператор снимает патруль с вызова
         get_db().execute("UPDATE patrols SET status = 'free', updated_at = ? WHERE id = ?", (utcnow(), inc["patrol_id"]))
         extra["patrol_id"] = None
+    if data.status == "on_scene" and inc["patrol_id"] and inc["lat"] is not None:
+        # патруль оқиға орнына жетті — оның орны оқиға координатасына ауысады
+        get_db().execute("UPDATE patrols SET lat = ?, lng = ?, updated_at = ? WHERE id = ?",
+                         (inc["lat"], inc["lng"], utcnow(), inc["patrol_id"]))
     set_status(inc, data.status, data.note, extra)
     return jsonify(load_incident(incident_id))
 

@@ -7,6 +7,7 @@ from ..listing import Where, like, paginate, parse_list_params
 from ..monitoring import audit
 from .incidents import haversine_km
 from ..security import roles_required
+from ..tracking import apply_movement
 from ..validation import LocationIn, PatrolIn, PatrolStatusIn, PatrolUpdateIn
 
 bp = Blueprint("patrols", __name__, url_prefix="/api/patrols")
@@ -40,6 +41,7 @@ def list_patrols():
     if q := request.args.get("q", "").strip():
         where.add("LOWER(p.call_sign) LIKE ? ESCAPE '\\'", like(q))
     result = paginate(get_db(), SELECT, FROM, where, lp)
+    apply_movement(get_db(), result["items"])
 
     near_lat, near_lng = request.args.get("near_lat"), request.args.get("near_lng")
     if near_lat and near_lng:

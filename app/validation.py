@@ -106,6 +106,36 @@ class ProfileUpdateIn(Clean):
         return check_password(v) if v else v
 
 
+class MfaCodeIn(Clean):
+    code: str = Field(min_length=6, max_length=8, pattern=r"^\d{6}$")
+
+
+class MfaLoginIn(Clean):
+    mfa_token: str = Field(min_length=10, max_length=2000)
+    code: str = Field(min_length=6, max_length=8, pattern=r"^\d{6}$")
+
+
+class MfaDisableIn(Clean):
+    password: str = Field(min_length=1, max_length=128)
+    code: str = Field(min_length=6, max_length=8, pattern=r"^\d{6}$")
+
+
+class ForgotPasswordIn(Clean):
+    email: str = Field(min_length=3, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def _lower(cls, v):
+        return v.lower()
+
+
+class ResetPasswordIn(Clean):
+    token: str = Field(min_length=20, max_length=200, pattern=r"^[A-Za-z0-9_\-]+$")
+    new_password: str = Field(max_length=128)
+
+    _np = field_validator("new_password")(check_password)
+
+
 # ---------------------------------------------------------------- инциденты
 
 

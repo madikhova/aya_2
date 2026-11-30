@@ -1,6 +1,103 @@
-import { patch, post, setTabRole } from '../api.js';
+import { get, patch, post, setTabRole } from '../api.js';
 import { state, navigate } from '../store.js';
-import { h, clear, icon, buildForm, toast, initials, ROLE, fmtDate } from '../ui.js';
+import {
+  h, clear, icon, buildForm, toast, showError, initials, ROLE, fmtDate,
+  notify, notifyPermission, requestNotifications,
+} from '../ui.js';
+
+// ---------------------------------------------------------------- 2FA (TOTP)
+
+const otp = (name = 'code', label = 'Растау коды') => h('input', {
+  class: 'otp-input', name, inputmode: 'numeric', autocomplete: 'one-time-code', maxLength: 6, placeholder: '000000',
+  'aria-label': label, oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); },
+});
+
+async function mfaCard() {
+  const card = h('div', { class: 'card stack' });
+  const head = (state) => h('div', { class: 'row between' },
+    h('h3', { style: { margin: 0 } }, icon('shield'), ' Екі факторлы аутентификация (2FA)'),
+    h('span', { class: `badge ${state ? 's-free' : 's-offline'}` }, state ? 'Қосулы' : 'Өшірулі'));
+  const err = h('div', { class: 'field-error', role: 'alert' });
+
+  async function render() {
+    err.textContent = '';
+    const [me, st] = await Promise.all([get('/auth/me'), get('/auth/2fa')]);
+    if (me.demo_locked) {
+      clear(card, head(false), h('p', { class: 'muted' },
+        'Бұл — ортақ демо-аккаунт, сондықтан оған 2FA қосуға болмайды (басқалар кіре алмай қалады). ' +
+        'Тексеру үшін жаңа аккаунт тіркеңіз немесе әкімші арқылы жаңа оператор құрыңыз.'));
+      return;
+    }
+    if (st.enabled) {
+      const pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Құпиясөз', 'aria-label': 'Құпиясөз' });
+      const code = otp();
+      clear(card, head(true),
+        h('p', { class: 'muted' }, 'Кіру кезінде құпиясөзден кейін Authenticator қосымшасындағы код сұралады.'),
+        h('details', {}, h('summary', {}, '2FA-ны өшіру'),
+          h('form', { class: 'stack', style: { marginTop: '.75rem' }, onsubmit: async (e) => {
+            e.preventDefault();
+            try { await post('/auth/2fa/disable', { password: pw.value, code: code.value }); toast('2FA өшірілді', 'success'); render(); } catch (ex) { err.textContent = ex.message; }
+          } }, h('div', { class: 'row' }, pw, code), err,
+          h('button', { class: 'btn danger', type: 'submit' }, 'Өшіру'))));
+      return;
+    }
+    clear(card, head(false),
+      h('p', { class: 'muted' }, 'Аккаунтты қосымша қорғау: кіру кезінде құпиясөзден бөлек, телефондағы қосымша беретін 6 санды код сұралады. Оператор мен әкімшіге міндетті түрде ұсынылады.'),
+      h('button', { class: 'btn primary', onclick: setup }, icon('key'), '2FA қосу'));
+  }
+
+  async function setup() {
+    let data;
+    try { data = await post('/auth/2fa/setup'); } catch (ex) { return showError(ex); }
+    const code = otp();
+    const grouped = data.secret.match(/.{1,4}/g).join(' ');
+    clear(card, head(false),
+      h('ol', { class: 'steps' },
+        h('li', {}, 'Телефонға Google Authenticator немесе Microsoft Authenticator қосымшасын орнатыңыз.'),
+        h('li', {}, 'Телефоннан ашсаңыз — батырманы басыңыз, қосымша өзі ашылады. Компьютерден — қосымшада «Кілтті енгізу» таңдап, төмендегі кілтті жазыңыз.',
+          h('div', { class: 'row', style: { marginTop: '.5rem' } },
+            h('a', { class: 'btn sm', href: data.otpauth_uri }, icon('phone'), 'Қосымшада ашу'),
+            h('code', { class: 'secret', 'data-no-i18n': '' }, grouped),
+            h('button', { class: 'btn sm ghost', type: 'button', onclick: async () => {
+              try { await navigator.clipboard.writeText(data.secret); toast('Көшірілді', 'success'); } catch { /* ignore */ }
+            } }, 'Көшіру'))),
+        h('li', {}, 'Қосымша көрсеткен 6 санды кодты енгізіп, растаңыз.')),
+      h('form', { class: 'row', onsubmit: async (e) => {
+        e.preventDefault();
+        err.textContent = '';
+        try { await post('/auth/2fa/enable', { code: code.value }); toast('2FA қосылды', 'success'); render(); } catch (ex) { err.textContent = ex.message; code.select(); }
+      } }, code, h('button', { class: 'btn primary', type: 'submit' }, 'Растау'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: render }, 'Бас тарту')), err);
+    setTimeout(() => code.focus(), 30);
+  }
+
+  render().catch(showError);
+  return card;
+}
+
+// ---------------------------------------------------------------- браузер хабарламалары
+
+function notifyCard() {
+  const card = h('div', { class: 'card stack' });
+  function render() {
+    const p = notifyPermission();
+    const label = { granted: 'Рұқсат берілген', denied: 'Бұғатталған', default: 'Сұралмаған', unsupported: 'Қолдау жоқ' }[p];
+    clear(card,
+      h('div', { class: 'row between' }, h('h3', { style: { margin: 0 } }, icon('bell'), ' Хабарламалар'),
+        h('span', { class: `badge ${p === 'granted' ? 's-free' : 's-offline'}` }, label)),
+      h('p', { class: 'muted' }, state.user.role === 'citizen'
+        ? 'Өтініш мәртебесі өзгергенде («Патруль жолға шықты», «Келді», «Аяқталды») браузер хабарламасы шығады. Хабарлама email-ге де жіберіледі.'
+        : 'Жаңа шақыру немесе тапсырма түскенде браузер хабарламасы мен дыбыстық сигнал беріледі.'),
+      p === 'denied' ? h('p', { class: 'small muted' }, 'Браузер баптауларында (мекенжай жолындағы 🔒 белгісі) хабарламаларға рұқсат беріңіз.') : null,
+      h('div', { class: 'row' },
+        p !== 'granted' && p !== 'unsupported' && p !== 'denied'
+          ? h('button', { class: 'btn primary', onclick: async () => { await requestNotifications(); render(); } }, icon('bell'), 'Хабарламаларды қосу') : null,
+        p === 'granted' ? h('button', { class: 'btn', onclick: () => notify('QAMQOR 2.0', 'Хабарламалар жұмыс істейді ✓') }, 'Тексеру') : null));
+  }
+  render();
+  return card;
+}
+
 
 export function profileView(root) {
   const u = state.user;
@@ -31,6 +128,8 @@ export function profileView(root) {
     try { await patch('/auth/me', d); toast('Құпиясөз өзгертілді', 'success'); e.target.reset(); } catch (err) { pwd.setServerError(err); }
   }
 
+  const mfaPlaceholder = h('div', {});
+  mfaCard().then((c) => mfaPlaceholder.replaceWith(c));
   clear(root,
     h('div', { class: 'page-head' }, h('h1', {}, 'Профиль')),
     h('div', { class: 'card row' }, h('div', { class: 'avatar', style: { width: '56px', height: '56px', fontSize: '1.2rem' } }, initials(u.full_name)),
@@ -40,6 +139,7 @@ export function profileView(root) {
         h('button', { class: 'btn primary', type: 'submit' }, 'Сақтау')),
       h('form', { class: 'card stack', novalidate: true, onsubmit: savePwd }, h('h3', {}, 'Құпиясөзді өзгерту'), pwd.el,
         h('button', { class: 'btn primary', type: 'submit' }, 'Өзгерту'))),
+    h('div', { class: 'grid-2 even', style: { marginTop: '1rem' } }, mfaPlaceholder, notifyCard()),
     h('div', { class: 'card', style: { marginTop: '1rem' } },
       h('button', { class: 'btn danger', onclick: async () => {
         try { await post('/auth/logout'); } catch { /* ignore */ }

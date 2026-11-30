@@ -3,7 +3,7 @@ import { get, patch } from '../api.js';
 import { state, navigate, getTypes, getDistricts, hashQuery, setHashQuery } from '../store.js';
 import {
   h, clear, icon, badge, prioBadge, typeIcon, fmtDate, fmtTime, timeAgo, dataTable, pagination, searchBox, select,
-  toast, showError, PRIORITY, empty, beep, newItemsWatcher, unreadBadge,
+  toast, showError, PRIORITY, empty, beep, newItemsWatcher, unreadBadge, notify,
 } from '../ui.js';
 import { feedTile, openCamera } from './cctv.js';
 
@@ -52,6 +52,8 @@ export async function opsView(root) {
   const watchNew = newItemsWatcher((fresh) => {
     beep();
     fresh.slice(0, 3).forEach((i) => toast(`Жаңа шақыру #${i.number}: ${i.type_name}, ${i.address}`, 'error'));
+    const first = fresh[0];
+    notify(`Жаңа шақыру #${first.number}`, `${first.type_name}, ${first.address}`, { url: `/incidents/${first.id}`, tag: 'new-call' });
   });
   async function checkNew() {
     const fresh = await get('/incidents', { status: 'new', per_page: 20, sort: 'created_at' });

@@ -270,6 +270,7 @@ export async function incidentView(root, { id }) {
   const right = h('div', { class: 'stack' });
   const head = h('div', { class: 'page-head' });
   const mapEl = h('div', { class: 'map' });
+  const etaBox = h('div', { class: 'eta-box hidden', role: 'status' });
   const chat = chatCard(inc);
   let map = null;
   let markers = [];
@@ -291,10 +292,14 @@ export async function incidentView(root, { id }) {
     drawMap();
   }
 
+  let patrolM = null;
+  let routeLine = null;
   function drawMap() {
     if (!map) return;
     markers.forEach((m) => m.remove());
     markers = [];
+    patrolM = null;
+    if (routeLine) { routeLine.remove(); routeLine = null; }
     const pts = [];
     if (inc.lat != null) {
       const [ic, color] = typeStyle(inc.type_icon);
@@ -302,11 +307,33 @@ export async function incidentView(root, { id }) {
       pts.push([inc.lat, inc.lng]);
     }
     if (inc.patrol_lat != null && !['resolved', 'rejected', 'cancelled'].includes(inc.status)) {
-      markers.push(patrolMarker({ lat: inc.patrol_lat, lng: inc.patrol_lng, call_sign: inc.patrol_call_sign, district: inc.patrol_district, status: 'busy' }).addTo(map));
+      patrolM = patrolMarker({ lat: inc.patrol_lat, lng: inc.patrol_lng, call_sign: inc.patrol_call_sign, district: inc.patrol_district, status: 'busy' }).addTo(map);
+      markers.push(patrolM);
       pts.push([inc.patrol_lat, inc.patrol_lng]);
     }
+    updatePatrol(inc);
     if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40] });
     else if (pts.length) map.setView(pts[0], 15);
+  }
+
+  // Патруль жолда: орны мен келу уақыты әр 3 секунд сайын жаңарады
+  function updatePatrol(fresh) {
+    const moving = fresh.status === 'en_route' && fresh.patrol_lat != null;
+    etaBox.classList.toggle('hidden', !moving);
+    if (!moving || !map) { if (routeLine) { routeLine.remove(); routeLine = null; } return; }
+    const sec = fresh.patrol_eta_seconds || 0;
+    clear(etaBox, icon('car'), h('b', {}, fresh.patrol_call_sign || 'Патруль'),
+      h('span', {}, fresh.patrol_moving ? `Келуіне ~${sec >= 60 ? Math.ceil(sec / 60) + ' мин' : sec + ' с'}` : 'Оқиға орнына жақын'));
+    if (patrolM) {
+      patrolM.setLatLng([fresh.patrol_lat, fresh.patrol_lng]);
+      const el = patrolM.getElement();
+      if (el) el.classList.add('moving');
+    }
+    if (inc.lat != null) {
+      const line = [[fresh.patrol_lat, fresh.patrol_lng], [inc.lat, inc.lng]];
+      if (routeLine) routeLine.setLatLngs(line);
+      else routeLine = L.polyline(line, { color: '#f59e0b', weight: 4, dashArray: '8 8' }).addTo(map);
+    }
   }
 
   async function reload() {
@@ -315,15 +342,20 @@ export async function incidentView(root, { id }) {
   }
 
   clear(root, head, h('div', { class: 'grid-2' }, left, right));
-  right.append(h('div', { class: 'card' }, h('h3', {}, 'Оқиға орны'), inc.lat != null ? mapEl : h('p', { class: 'muted' }, 'Координаттар көрсетілмеген')), chat.card);
+  right.append(h('div', { class: 'card' }, h('h3', {}, 'Оқиға орны'), etaBox, inc.lat != null ? mapEl : h('p', { class: 'muted' }, 'Координаттар көрсетілмеген')), chat.card);
   if (inc.lat != null) map = makeMap(mapEl);
   draw();
   camerasCard(inc).then((c) => c && right.append(c));
 
-  // фоновая проверка изменений статуса (не перерисовываем, если пользователь что-то вводит)
+  // фоновая проверка изменений статуса (не перерисовываем, если пользователь что-то вводит);
+  // пока патруль в пути — каждые 3 с, иначе — каждые ~9 с
+  let tick = 0;
   const timer = setInterval(async () => {
+    tick += 1;
+    if (inc.status !== 'en_route' && tick % 3) return;
     try {
       const fresh = await get(`/incidents/${id}`);
+      if (fresh.status === inc.status) updatePatrol(fresh);
       const typing = document.activeElement && left.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
       if (fresh.status !== inc.status) {
         toast(`Өтініш №${fresh.number}: ${STATUS[fresh.status]}`, 'success');
@@ -334,7 +366,7 @@ export async function incidentView(root, { id }) {
         draw();
       }
     } catch { /* сеть недоступна — попробуем позже */ }
-  }, 10000);
+  }, 3000);
 
   return () => { clearInterval(timer); chat.stop(); map && map.remove(); };
 }
