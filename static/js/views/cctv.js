@@ -1,38 +1,35 @@
-// Видеонаблюдение. Демо-потоки строятся из реального кадра ночной Алматы (static/img/hero.jpg):
-// у каждой камеры свой ракурс, медленное панорамирование (PTZ), движение машин по магистрали,
-// мигалка патрульной машины, ночной ИК-режим, зерно матрицы, сжатие и экранная подпись как у NVR.
+// Видеонаблюдение. У каждой камеры свой кадр (static/img/cams/cam1..6.jpg):
+// медленное панорамирование (PTZ), зерно матрицы, сжатие, помехи и экранная подпись как у NVR.
 // Если у камеры задан stream_url на видеофайл (.mp4/.webm) — проигрывается настоящее видео.
 import { post } from '../api.js';
 import { h, icon, modal, toast, showError, fmtDate } from '../ui.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const WEEKDAY = ['Жс', 'Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сн'];
-const SRC = '/static/img/hero.jpg';
-
-// Ракурсы в координатах исходного кадра 1600×900
+// Кадр каждой камеры (16:9). Панорамирование идёт в пределах всего кадра.
 const PROFILES = [
-  { name: 'magistral', x: 860, y: 400, w: 640, traffic: true },
-  { name: 'skyline', x: 480, y: 200, w: 720 },
-  { name: 'patrol', x: 0, y: 400, w: 800, siren: true },
-  { name: 'koktobe', x: 900, y: 120, w: 700, ir: true },
-  { name: 'building', x: 0, y: 0, w: 560, ir: true },
-  { name: 'road', x: 500, y: 560, w: 600, siren: true, sirenWeak: true },
+  { name: 'street', src: '/static/img/cams/cam1.jpg' },
+  { name: 'crossroad', src: '/static/img/cams/cam2.jpg' },
+  { name: 'store', src: '/static/img/cams/cam3.jpg' },
+  { name: 'embankment', src: '/static/img/cams/cam4.jpg' },
+  { name: 'parking', src: '/static/img/cams/cam5.jpg' },
+  { name: 'square', src: '/static/img/cams/cam6.jpg' },
 ];
 const PRESET = { 'A-57': 0, 'A-58': 1, 'A-59': 2, 'A-60': 3, 'B-12': 4, 'B-14': 5 };
 const ROAD = [[1090, 505], [1400, 685]]; // ось магистрали со световыми следами
 const SIREN = { blue: [215, 443], red: [375, 452] };
 
-let imgPromise = null;
-function sourceImage() {
-  if (!imgPromise) {
-    imgPromise = new Promise((resolve, reject) => {
+const imgCache = new Map();
+function sourceImage(src) {
+  if (!imgCache.has(src)) {
+    imgCache.set(src, new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = SRC;
-    });
+      img.onerror = () => { imgCache.delete(src); reject(new Error('image')); };
+      img.src = src;
+    }));
   }
-  return imgPromise;
+  return imgCache.get(src);
 }
 
 function hash(s) {
@@ -43,7 +40,7 @@ function hash(s) {
 
 export function profileFor(cam) {
   const p = PROFILES[PRESET[cam.code] ?? hash(cam.code) % PROFILES.length];
-  return { ...p, h: Math.round(p.w * 9 / 16), channel: (cam.id || hash(cam.code) % 16) };
+  return { ...p, channel: (cam.id || hash(cam.code) % 16) };
 }
 
 const isVideoUrl = (u) => !!u && /^https?:\/\/\S+\.(mp4|webm|ogv)(\?\S*)?$/i.test(u);
@@ -65,7 +62,7 @@ export async function startFeed(canvas, cam) {
   const W = canvas.width, H = canvas.height;
   const prof = profileFor(cam);
   let img;
-  try { img = await sourceImage(); } catch {
+  try { img = await sourceImage(prof.src); } catch {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     osdText(ctx, 'NO SIGNAL', W / 2, H / 2, Math.round(W / 18), 'center');
     return;
@@ -75,6 +72,8 @@ export async function startFeed(canvas, cam) {
   low.width = Math.round(W * 0.6);
   low.height = Math.round(H * 0.6);
   const lctx = low.getContext('2d');
+  const IW = img.naturalWidth, IH = img.naturalHeight;
+  prof.x = 0; prof.y = 0; prof.w = IW; prof.h = Math.round(IW * 9 / 16);
 
   const seed = hash(cam.code);
   const cars = Array.from({ length: 9 }, (_, i) => ({
@@ -96,10 +95,10 @@ export async function startFeed(canvas, cam) {
 
     // PTZ: медленный «дрейф» и лёгкий зум
     const t = frame / 12;
-    const zoom = 1 + 0.035 * (0.5 + 0.5 * Math.sin(t / 9 + seed));
+    const zoom = 1.04 + 0.035 * (0.5 + 0.5 * Math.sin(t / 9 + seed));
     const cw = prof.w / zoom, ch = prof.h / zoom;
-    const cx = Math.min(1600 - cw, Math.max(0, prof.x + (prof.w - cw) / 2 + Math.sin(t / 7 + seed) * prof.w * 0.02));
-    const cy = Math.min(900 - ch, Math.max(0, prof.y + (prof.h - ch) / 2 + Math.cos(t / 11) * prof.h * 0.015));
+    const cx = Math.min(IW - cw, Math.max(0, prof.x + (prof.w - cw) / 2 + Math.sin(t / 7 + seed) * prof.w * 0.02));
+    const cy = Math.min(IH - ch, Math.max(0, prof.y + (prof.h - ch) / 2 + Math.cos(t / 11) * prof.h * 0.015));
     const sx = low.width / cw, sy = low.height / ch;
     const map = ([x, y]) => [(x - cx) * sx, (y - cy) * sy];
 
