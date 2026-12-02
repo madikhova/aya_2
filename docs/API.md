@@ -67,6 +67,10 @@
 | POST | `/auth/2fa/enable` | кіргендер | `code` — қосымшадағы код; дұрыс болса 2FA қосылады |
 | POST | `/auth/2fa/disable` | кіргендер | `password`, `code` — екеуі де дұрыс болса өшіріледі |
 | POST | `/auth/password/forgot` | барлығы | `email` → әрқашан бірдей жауап (email-дің тіркелгенін ашпайды); тіркелген болса, 30 минуттық сілтеме хатпен жіберіледі. IP-ге минутына 5 сұрау |
+| GET | `/telegram/status` | кіргендер | `{configured, bot_username, linked, tg_username}` |
+| POST | `/telegram/link` | кіргендер | бір реттік сілтеме `{url: "https://t.me/<bot>?start=<code>", expires_in: 900}`; бот бапталмаса — 503 |
+| DELETE | `/telegram/link` | кіргендер | Telegram-ды ажырату |
+| POST | `/telegram/webhook` | Telegram | бот жаңартулары; `X-Telegram-Bot-Api-Secret-Token` тақырыбы дұрыс болмаса — 403. Командалар: `/start <code>`, `/status`, `/stop`, `/help` |
 | POST | `/auth/password/reset` | барлығы | `token`, `new_password` → құпиясөз өзгереді; токен бір рет қолданылады, дерекқорда тек SHA-256 хеші сақталады |
 
 Ережелер: email — дұрыс формат; құпиясөз — ≥ 8 таңба, әріптер мен сандар; телефон `+7XXXXXXXXXX` түріне келтіріледі. Артық өрістер (мысалы, `role`) 422 кодымен қабылданбайды.

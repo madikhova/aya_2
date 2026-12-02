@@ -201,6 +201,7 @@ const ACTIONS = [
   ['mfa_enabled', '2FA қосылды'], ['mfa_disabled', '2FA өшірілді'], ['login_mfa_required', '2FA коды сұралды'],
   ['login_mfa_failed', '2FA коды қате'], ['password_reset_requested', 'Құпиясөзді қалпына келтіру сұралды'],
   ['password_reset', 'Құпиясөз қалпына келтірілді'], ['camera_viewed', 'Камера қаралды'],
+  ['telegram_linked', 'Telegram қосылды'], ['telegram_unlinked', 'Telegram өшірілді'],
 ];
 const ACTION_LABEL = Object.fromEntries(ACTIONS);
 

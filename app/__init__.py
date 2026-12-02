@@ -34,13 +34,17 @@ def create_app(config_object=Config, **overrides) -> Flask:
     app.after_request(apply_security_headers)
     app.teardown_appcontext(close_db)
 
-    from .routes import admin, auth, incidents, patrols, stats
+    from .routes import admin, auth, incidents, patrols, stats, telegram
 
-    for module in (auth, incidents, patrols, admin, stats):
+    for module in (auth, incidents, patrols, admin, stats, telegram):
         app.register_blueprint(module.bp)
 
     init_database(app)
     register_cli(app)
+
+    from .telegram import setup_webhook
+
+    setup_webhook(app)
 
     @app.get("/")
     def index():

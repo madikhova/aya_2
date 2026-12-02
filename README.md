@@ -2,7 +2,7 @@
 
 **Қауіпсіз қоғам – бірлескен жауапкершілік.**
 
-🌐 **сайт:** https://qamqor-2c5u.onrender.com (Render, Docker + PostgreSQL) · демо-құпиясөз `Qamqor2026`
+🌐 **Тірі сайт:** https://qamqor-2c5u.onrender.com (Render, Docker + PostgreSQL) · демо-құпиясөз `Qamqor2026`
 
 QAMQOR 2.0 — азаматтар полицияға оқиға туралы хабарлайтын веб-жүйе. Азамат өтініш береді, 102 операторы шақыруды қабылдап, патрульге жібереді, патруль тапсырманы орындап, оқиға орнынан есеп береді. Әкімші анықтамалықтарды, пайдаланушыларды басқарады және жүйенің жұмысын бақылайды.
 
@@ -22,6 +22,7 @@ QAMQOR 2.0 — азаматтар полицияға оқиға туралы х�
 - **Құпиясөзді қалпына келтіру:** email-ге бір реттік сілтеме (30 минут, дерекқорда тек хеші сақталады).
 - **Жауап беру уақыты бойынша есеп:** кезеңдер (қабылдау → тағайындау → жолға шығу → келу → жабылу), медиана, 90-перцентиль, 15 минуттық норматив, аудандар/басымдық/патрульдер бойынша.
 - **Жылу картасы:** оқиғалар жиі болатын аймақтар картада қызылмен көрсетіледі.
+- **Telegram-бот:** азаматқа мәртебе өзгерісі, операторға жаңа шақыру, патрульге жаңа тапсырма (Google Maps маршрутымен) Telegram-ға келеді; ботта `/status`, `/stop` командалары. Аккаунт профильден бір реттік сілтемемен қосылады — `app/telegram.py`, `app/routes/telegram.py`.
 
 ## Технологиялар
 
@@ -74,6 +75,7 @@ docker compose up -d --build
 - `render.yaml` — Render Blueprint: Docker-контейнердегі веб-сервис (`qamqor`) және басқарылатын PostgreSQL (`qamqor-db`). Екеуі бір аймақта (`oregon`) болуы міндетті, әйтпесе сервис дерекқордың ішкі адресіне қосыла алмайды.
 - `SECRET_KEY` пен `METRICS_TOKEN` Render-де автоматты жасалады, `DATABASE_URL` дерекқордан өзі алынады. Құпия мәндер кодта сақталмайды.
 - `main` тармағына әр merge-тен кейін Render сайтты өзі жаңартады (`autoDeploy: true`). GitHub Actions-тағы **Deploy to Render** қадамы деплойдан кейін `/api/health` арқылы сайттың тірі екенін тексереді (GitHub → Settings → Secrets and variables → Actions → Variables → `APP_URL`).
+- Telegram-ботты қосу үшін Render-де `TELEGRAM_BOT_TOKEN` және `TELEGRAM_BOT_USERNAME` айнымалыларын қосыңыз (бот @BotFather арқылы жасалады); webhook сайт іске қосылғанда өзі тіркеледі.
 - Email-хаттарды нақты жіберу үшін Render-де `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` айнымалыларын қосыңыз; әйтпесе хаттар әкімшінің «Хаттар журналына» ғана жазылады.
 
 Қадамдар — [docs/DEPLOY.md](docs/DEPLOY.md).
@@ -89,6 +91,7 @@ docker compose up -d --build
 - `GET /api/patrols?near_lat=&near_lng=` — патрульдер, қашықтығы және келу уақыты; `PATCH /api/patrols/me/location` — патрульдің GPS-і.
 - `GET /api/stats/summary`, `/api/stats/response-times`, `/api/stats/heatmap`, `/api/stats/export.csv` — статистика, жауап уақыты, жылу картасы, CSV.
 - `/api/admin/users`, `/api/admin/incident-types`, `/api/admin/cameras`, `/api/admin/audit-logs`, `/api/admin/emails`, `/api/admin/system` — әкімші API-лері.
+- `GET/POST/DELETE /api/telegram/link`, `GET /api/telegram/status` — Telegram-ды қосу/өшіру; `POST /api/telegram/webhook` — бот жаңартулары (құпия тақырыппен).
 - `GET /api/health` — сервер мен дерекқордың күйі; `GET /api/metrics` — Prometheus метрикалары.
 
 Қорғалған API-лер HttpOnly cookie (браузер) немесе `Authorization: Bearer <token>` тақырыбы арқылы жұмыс істейді; cookie-мен өзгертетін сұрауларға `X-CSRF-Token` керек.
@@ -96,7 +99,7 @@ docker compose up -d --build
 ## Тесттер
 
 ```bash
-pytest                                  # 139 тест: unit + integration (қамту 92,1%)
+pytest                                  # 148 тест: unit + integration (қамту 91,9%)
 pytest --cov=app --cov-report=term      # қамту пайызымен
 python scripts/smoke_test.py http://localhost:5000   # іске қосылған серверді тексеру
 k6 run loadtest/k6.js                   # жүктеме тесті (PROFILE=smoke|load|stress)
@@ -142,7 +145,7 @@ qamqor/
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | архитектура, дерекқор сұлбасы, өтініштің өмірлік циклі, қауіпсіздік, логтау және мониторинг |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | орнату, орта айнымалылары, Render-ге деплой, бұлттағы мониторинг |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | әр рөлге арналған пайдаланушы нұсқаулығы |
-| [docs/TESTING.md](docs/TESTING.md) | тестілеу стратегиясы, кодтың қамтылуы (92,1%) |
+| [docs/TESTING.md](docs/TESTING.md) | тестілеу стратегиясы, кодтың қамтылуы (91,9%) |
 | [docs/LOAD_TEST.md](docs/LOAD_TEST.md) | жүктеме және стресс-тест нәтижелері |
 | [docs/WEEKLY_REPORTS.md](docs/WEEKLY_REPORTS.md) | 15 аптаның есептері |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | тармақтар, коммиттер, pull request ережелері |
@@ -157,13 +160,13 @@ qamqor/
 | Негізгі функционал | өтініштер, мәртебелер, патрульді қашықтық бойынша тағайындау, чат, файлдар, бағалау, карта, камералар |
 | Әкімші панелі | `static/js/views/admin.js` — пайдаланушылар, патрульдер, түрлер, камералар, аудит, мониторинг |
 | Бейімделгіш интерфейс | `static/css/app.css` (mobile-first, телефонда кестелер карточкаға айналады) |
-| Дерекқор және ORM | 13 кесте, индекстер, сыртқы кілттер — `app/db.py`; ORM-мәндер — `app/models.py` |
+| Дерекқор және ORM | 15 кесте, индекстер, сыртқы кілттер — `app/db.py`; ORM-мәндер — `app/models.py` |
 | REST API | `/api/...`, JSON, дұрыс кодтар 200/201/204/400/401/403/404/409/413/415/422/429 |
 | Валидация және қателер | клиентте: `ui.js` ішіндегі `buildForm`; серверде: pydantic + қателердің бірыңғай форматы |
 | Іздеу және сүзгі | өтініштер, пайдаланушылар, патрульдер, камералар, аудит |
 | Сұрыптау және беттеу | `app/listing.py`, сұрыптау тек ақ тізім бойынша |
 | Логтау және мониторинг | JSON-логтар, дерекқордағы аудит, `/api/metrics`, `/api/health`, Grafana, ескертулер |
-| Тесттер | 139 pytest-тест, кодтың 92,1%-ы қамтылған, CI-да PostgreSQL-ге қарсы smoke |
+| Тесттер | 148 pytest-тест, кодтың 91,9%-ы қамтылған, CI-да PostgreSQL-ге қарсы smoke |
 | Қауіпсіздік | scrypt, 2FA (TOTP), құпиясөзді қауіпсіз қалпына келтіру, енгізуді тазалау, параметрленген сұраулар, CSP, CSRF, rate limit, файлдарды қолтаңба бойынша тексеру |
 | Деплой | Render: https://qamqor-2c5u.onrender.com, `render.yaml` (Blueprint), `main`-ден автоматты деплой |
 | Docker | `Dockerfile`, `docker-compose.yml` |

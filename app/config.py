@@ -30,6 +30,11 @@ class Config:
     # Демо-номер «102»: звонок и WhatsApp с сайта идут на этот номер (формат +7XXXXXXXXXX)
     EMERGENCY_PHONE = os.getenv("EMERGENCY_PHONE", "+77021472239")
     WHATSAPP_PHONE = os.getenv("WHATSAPP_PHONE", os.getenv("EMERGENCY_PHONE", "+77021472239"))
+    # Telegram-бот: токен @BotFather береді; username — «t.me/<username>» сілтемесі үшін (@-сыз)
+    TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+    TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@")
+    # сайттың сыртқы адресі (Render оны RENDER_EXTERNAL_URL ретінде өзі береді) — webhook үшін
+    PUBLIC_URL = os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL", "")
     TESTING = False
 
 

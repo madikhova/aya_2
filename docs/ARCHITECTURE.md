@@ -54,6 +54,7 @@ erDiagram
   users ||--o{ audit_logs : user_id
   users ||--o| user_mfa : "2FA кілті"
   users ||--o{ password_resets : "қалпына келтіру"
+  users ||--o| user_telegram : "Telegram чаты"
 
   users {
     int id PK
@@ -168,6 +169,16 @@ erDiagram
     text token_hash UK
     text expires_at
     text used_at
+  }
+  user_telegram {
+    int user_id PK
+    text chat_id UK
+    text tg_username
+  }
+  telegram_links {
+    text code_hash PK
+    int user_id FK
+    text expires_at
   }
   email_outbox {
     int id PK

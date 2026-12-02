@@ -8,6 +8,7 @@ from flask import Blueprint, current_app, g, jsonify, request, send_from_directo
 from ..db import get_db, utcnow
 from ..errors import ApiError, bad_request, not_found
 from ..listing import Where, like, paginate, parse_list_params
+from .. import telegram as tg
 from ..mailer import send_email
 from ..monitoring import audit
 from ..security import login_required, roles_required
@@ -131,6 +132,8 @@ def load_incident(incident_id: int) -> dict:
     return row
 
 
+PRIORITY_KK = {"low": "Төмен", "medium": "Орташа", "high": "Жоғары", "critical": "Шұғыл"}
+
 # Азаматқа email-хабарлама: мәртебе өзгергенде
 STATUS_EMAIL = {
     "accepted": "Өтінішіңіз 102 операторымен қабылданды.",
@@ -154,6 +157,10 @@ def notify_citizen(incident: dict, new_status: str, note: str | None = None):
                 + (f"Түсініктеме: {note}\n" if note else "")
                 + f"\nӨтінішті бақылау: {link}\n\nQAMQOR 2.0 · 102")
         send_email(citizen["email"], f"QAMQOR 2.0 · №{number} өтініш: мәртебе өзгерді", body, kind="incident_status")
+        icon = {"en_route": "🚓", "on_scene": "📍", "resolved": "✅", "rejected": "❌"}.get(new_status, "🔔")
+        tg.notify_user(incident["citizen_id"],
+                       f"{icon} <b>№{number} өтініш</b>\n{text}" + (f"\n<i>{tg.esc(note)}</i>" if note else ""),
+                       link, "Өтінішті ашу")
     except Exception:  # pragma: no cover — хабарлама жіберілмесе де, мәртебе өзгеруі тиіс
         current_app.logger.exception("notify_citizen failed")
 
@@ -299,6 +306,12 @@ def create_incident():
     db.execute("UPDATE incidents SET search_text = ? WHERE id = ?", (incident_search_text(db, iid), iid))
     add_event(iid, "new", "Өтініш қабылданды")
     audit("incident_created", "incident", iid, itype["code"])
+    try:
+        tg.notify_role("operator", f"🆕 <b>Жаңа шақыру №{iid + NUMBER_OFFSET}</b>\n{tg.esc(itype['name_kk'])}\n"
+                                   f"📍 {tg.esc(data.address)}",
+                       f"{request.host_url.rstrip('/')}/#/incidents/{iid}")
+    except Exception:  # pragma: no cover
+        current_app.logger.exception("telegram notify failed")
     return jsonify(load_incident(iid)), 201
 
 
@@ -355,6 +368,15 @@ def assign_patrol(incident_id):
         db.execute("UPDATE patrols SET status = 'free', updated_at = ? WHERE id = ?", (now, inc["patrol_id"]))
     db.execute("UPDATE patrols SET status = 'busy', updated_at = ? WHERE id = ?", (now, patrol["id"]))
     set_status(inc, "assigned", f"{patrol['call_sign']} тағайындалды", {"patrol_id": patrol["id"]})
+    try:
+        maps = (f"\n🗺 https://www.google.com/maps/dir/?api=1&destination={inc['lat']},{inc['lng']}"
+                if inc["lat"] is not None else "")
+        tg.notify_user(patrol["user_id"],
+                       f"🚨 <b>Жаңа тапсырма №{inc['number']}</b>\n{tg.esc(inc['type_name'])} · "
+                       f"{PRIORITY_KK.get(inc['priority'], inc['priority'])}\n📍 {tg.esc(inc['address'])}{maps}",
+                       f"{request.host_url.rstrip('/')}/#/incidents/{incident_id}", "Тапсырманы ашу")
+    except Exception:  # pragma: no cover
+        current_app.logger.exception("telegram notify failed")
     return jsonify(load_incident(incident_id))
 
 

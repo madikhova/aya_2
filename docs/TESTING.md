@@ -1,6 +1,6 @@
 # Тестілеу
 
-**Нәтиже:** 139 автотест, барлығы өтеді; `app/` кодының **92,1%** жолы тесттермен қамтылған. Production ортасындағы k6 жүктеме тестінде (gunicorn + PostgreSQL, 50 пайдаланушы, 18 092 сұрау) қателер **0%**, p95 = **66,1 мс** (толығырақ — [LOAD_TEST.md](LOAD_TEST.md)).
+**Нәтиже:** 148 автотест, барлығы өтеді; `app/` кодының **91,9%** жолы тесттермен қамтылған. Production ортасындағы k6 жүктеме тестінде (gunicorn + PostgreSQL, 50 пайдаланушы, 18 092 сұрау) қателер **0%**, p95 = **66,1 мс** (толығырақ — [LOAD_TEST.md](LOAD_TEST.md)).
 
 ## Тестілеу деңгейлері
 
@@ -31,21 +31,23 @@ pytest --cov=app --cov-report=html               # қамту есебі htmlcov
 | `app/listing.py` | 48 | 47 | 97,9 |
 | `app/tracking.py` | 42 | 41 | 97,6 |
 | `app/security.py` | 145 | 141 | 97,2 |
+| `app/config.py` | 33 | 32 | 97,0 |
 | `app/validation.py` | 166 | 161 | 97,0 |
-| `app/config.py` | 30 | 29 | 96,7 |
 | `app/routes/auth.py` | 194 | 186 | 95,9 |
 | `app/routes/stats.py` | 150 | 142 | 94,7 |
+| `app/monitoring.py` | 106 | 100 | 94,3 |
+| `app/routes/telegram.py` | 114 | 105 | 92,1 |
 | `app/mailer.py` | 46 | 42 | 91,3 |
 | `app/errors.py` | 45 | 41 | 91,1 |
-| `app/routes/incidents.py` | 281 | 255 | 90,7 |
-| `app/monitoring.py` | 106 | 94 | 88,7 |
+| `app/routes/incidents.py` | 292 | 264 | 90,4 |
 | `app/routes/admin.py` | 155 | 136 | 87,7 |
 | `app/db.py` | 75 | 64 | 85,3 |
+| `app/telegram.py` | 67 | 53 | 79,1 |
 | `app/routes/patrols.py` | 101 | 77 | 76,2 |
-| `app/__init__.py` | 65 | 48 | 73,8 |
-| **Барлығы** | **1834** | **1689** | **92,1** |
+| `app/__init__.py` | 67 | 50 | 74,6 |
+| **Барлығы** | **2031** | **1867** | **91,9** |
 
-Өлшенген күні: 30.11.2026. `app/seed.py` (демо-деректер) есепке кірмейді. Қамтылмаған жолдардың көбі — тек PostgreSQL-де орындалатын тармақтар (`db.py`) және CLI командасы (`__init__.py`). CI-да `pytest-cov` ресми есепті `coverage.xml` артефакты ретінде сақтайды.
+Өлшенген күні: 02.12.2026. `app/seed.py` (демо-деректер) есепке кірмейді. Қамтылмаған жолдардың көбі — тек PostgreSQL-де орындалатын тармақтар (`db.py`) және CLI командасы (`__init__.py`). CI-да `pytest-cov` ресми есепті `coverage.xml` артефакты ретінде сақтайды.
 
 ## Нені тексереді (таңдамалы)
 
@@ -64,6 +66,7 @@ pytest --cov=app --cov-report=html               # қамту есебі htmlcov
 - `test_shared_demo_accounts_are_locked` — ортақ демо-аккаунттардың құпиясөзі мен 2FA-сын өзгертуге болмайды.
 - `test_patrol_moves_towards_incident`, `test_real_gps_overrides_simulation` — патрульдің оқиға орнына қарай қозғалысы және нақты GPS-тің басымдығы.
 - `test_response_times_report`, `test_heatmap_points` — жауап беру уақыты есебі (орташа, медиана, норматив) және жылу картасының нүктелері.
+- `test_link_flow`, `test_webhook_requires_secret`, `test_notifications` — Telegram: бір реттік сілтемемен байланыстыру, webhook құпиясыз қабылданбайды, азаматқа/операторға/патрульге хабарламалар (Telegram API жалған).
 - `test_status_change_emails_citizen`, `test_outbox_queued_and_delivered` — мәртебе өзгергенде азаматқа хат, SMTP арқылы жіберу (жалған сервермен).
 
 ## Жүктеме тестілеуі

@@ -52,6 +52,9 @@ flask --app wsgi create-admin admin@example.kz "Аты Жөні"     # құпи�
 | `WEB_CONCURRENCY`, `GUNICORN_THREADS` | `1`, `8` | gunicorn процестері мен ағындары |
 | `SMTP_HOST`, `SMTP_PORT` | —, `587` | email жіберу (құпиясөзді қалпына келтіру, мәртебе хабарламалары). Берілмесе, хаттар тек «Хаттар журналына» жазылады |
 | `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | — | SMTP логин/құпиясөз және жіберуші. Gmail үшін: `smtp.gmail.com`, 587, «App password» |
+| `TELEGRAM_BOT_TOKEN` | — | Telegram-бот токені (@BotFather береді). Құпия: кодқа және скриншотқа түспеуі керек. Берілмесе, бот функциялары өшірулі |
+| `TELEGRAM_BOT_USERNAME` | — | боттың username-і, `@`-сыз (мысалы `qamqor_102_bot`) |
+| `PUBLIC_URL` | `RENDER_EXTERNAL_URL` | webhook адресі үшін сайттың сыртқы адресі; Render-де өздігінен беріледі |
 | `SMTP_TLS` | `true` | 587-портта STARTTLS; 465-порт болса SSL автоматты қолданылады |
 
 Дерекқор сұлбасы іске қосқанда автоматты түрде құрылады (`CREATE TABLE IF NOT EXISTS`).
@@ -127,3 +130,13 @@ flowchart LR
 ```
 
 Әр іске қосудың артефактілері: `coverage.xml`, `junit.xml`, `k6-summary.json`, `app.log`.
+
+
+## Telegram-ботты қосу
+
+1. Telegram-да **@BotFather** ботын ашып, `/newbot` командасын жіберіңіз.
+2. Боттың атын (мысалы, `QAMQOR 2.0`) және username-ін (соңы `bot` болуы керек, мысалы `qamqor_102_bot`) енгізіңіз.
+3. BotFather берген токенді көшіріңіз. Оны ешкімге жібермеңіз және GitHub-қа салмаңыз.
+4. Render → **qamqor** → **Environment** → **Add Environment Variable**: `TELEGRAM_BOT_TOKEN` = токен, `TELEGRAM_BOT_USERNAME` = username (`@`-сыз) → **Save, rebuild, and deploy**.
+5. Сайт қайта іске қосылғанда webhook (`/api/telegram/webhook`) өзі тіркеледі. Құпия кілті `SECRET_KEY`-ден шығарылады, Telegram оны `X-Telegram-Bot-Api-Secret-Token` тақырыбымен жібереді — басқа ешкім ботқа жалған жаңарту жібере алмайды.
+6. Сайтта **Профиль → Telegram-бот → Telegram-ды қосу** басып, ботта **Start** басыңыз.

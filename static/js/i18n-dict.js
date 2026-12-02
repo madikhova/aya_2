@@ -521,6 +521,21 @@ JSON денесі күтілді | Ожидалось тело JSON | JSON body 
 Патруль оқиға орнына жолға шықты. | Патруль выехал на место происшествия. | The patrol is on its way to the scene.
 Патруль оқиға орнына келді. | Патруль прибыл на место происшествия. | The patrol has arrived on scene.
 Әкімші Жүйе | Администратор Системы | System Admin
+Telegram-бот | Telegram-бот | Telegram bot
+Telegram-бот әлі бапталмаған. Әкімші серверге TELEGRAM_BOT_TOKEN және TELEGRAM_BOT_USERNAME айнымалыларын қосуы керек. | Telegram-бот ещё не настроен. Администратор должен добавить на сервер переменные TELEGRAM_BOT_TOKEN и TELEGRAM_BOT_USERNAME. | The Telegram bot isn't configured yet. An admin needs to add TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME on the server.
+Хабарламалар Telegram-ға келеді | Уведомления приходят в Telegram | Notifications go to Telegram
+Бот: | Бот: | Bot:
+Ботқа /status жазсаңыз, өтініштеріңіздің қазіргі жағдайы шығады. | Напишите боту /status, чтобы увидеть текущее состояние заявок. | Send /status to the bot to see the current state of your requests.
+Telegram өшірілді | Telegram отключён | Telegram disconnected
+Telegram қосылды | Telegram подключён | Telegram connected
+Өтініш мәртебесі өзгергенде («Патруль жолға шықты», «Келді», «Аяқталды») хабарлама Telegram-ға келеді. | При изменении статуса заявки («Патруль выехал», «Прибыл», «Завершено») уведомление придёт в Telegram. | When your request status changes ("Patrol en route", "Arrived", "Resolved") you get a Telegram message.
+Жаңа шақыру немесе тапсырма туралы хабарлама Telegram-ға бірден келеді. | Уведомление о новом вызове или задании сразу придёт в Telegram. | New calls and tasks are sent to Telegram instantly.
+Telegram-ды қосу | Подключить Telegram | Connect Telegram
+Telegram ашылды. Ашылмаса — төмендегі батырманы басыңыз. | Telegram открыт. Если нет — нажмите кнопку ниже. | Telegram opened. If not, press the button below.
+Ботта «Start» (Бастау) батырмасын басыңыз. | Нажмите в боте кнопку «Start» («Запустить»). | Press "Start" in the bot.
+Осы бет өзі жаңарады. Сілтеме 15 минут жарамды. | Эта страница обновится сама. Ссылка действует 15 минут. | This page updates itself. The link is valid for 15 minutes.
+Telegram-да ашу | Открыть в Telegram | Open in Telegram
+Telegram-бот бапталмаған | Telegram-бот не настроен | Telegram bot is not configured
 `;
 
 export const DICT = new Map();

@@ -1,4 +1,4 @@
-import { get, patch, post, setTabRole } from '../api.js';
+import { get, patch, post, del, setTabRole } from '../api.js';
 import { state, navigate } from '../store.js';
 import {
   h, clear, icon, buildForm, toast, showError, initials, ROLE, fmtDate,
@@ -75,6 +75,68 @@ async function mfaCard() {
   return card;
 }
 
+// ---------------------------------------------------------------- Telegram-бот
+
+function telegramCard() {
+  const card = h('div', { class: 'card stack' });
+  let poll = null;
+  const head = (on) => h('div', { class: 'row between' },
+    h('h3', { style: { margin: 0 } }, icon('send'), ' Telegram-бот'),
+    h('span', { class: `badge ${on ? 's-free' : 's-offline'}` }, on ? 'Қосулы' : 'Өшірулі'));
+
+  async function render() {
+    clearInterval(poll);
+    let st;
+    try { st = await get('/telegram/status'); } catch (e) { return showError(e); }
+    if (!st.configured) {
+      clear(card, head(false), h('p', { class: 'muted' },
+        'Telegram-бот әлі бапталмаған. Әкімші серверге TELEGRAM_BOT_TOKEN және TELEGRAM_BOT_USERNAME айнымалыларын қосуы керек.'));
+      return;
+    }
+    const bot = h('a', { href: `https://t.me/${st.bot_username}`, target: '_blank', rel: 'noopener', 'data-no-i18n': '' }, `@${st.bot_username}`);
+    if (st.linked) {
+      clear(card, head(true),
+        h('p', {}, 'Хабарламалар Telegram-ға келеді', st.tg_username ? h('span', { 'data-no-i18n': '' }, ` (@${st.tg_username})`) : null, '. Бот: ', bot),
+        h('p', { class: 'small muted' }, 'Ботқа /status жазсаңыз, өтініштеріңіздің қазіргі жағдайы шығады.'),
+        h('div', { class: 'row' }, h('button', { class: 'btn danger', onclick: async () => {
+          try { await del('/telegram/link'); toast('Telegram өшірілді', 'success'); render(); } catch (e) { showError(e); }
+        } }, 'Өшіру')));
+      return;
+    }
+    clear(card, head(false),
+      h('p', { class: 'muted' }, state.user.role === 'citizen'
+        ? 'Өтініш мәртебесі өзгергенде («Патруль жолға шықты», «Келді», «Аяқталды») хабарлама Telegram-ға келеді.'
+        : 'Жаңа шақыру немесе тапсырма туралы хабарлама Telegram-ға бірден келеді.'),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: connect }, icon('send'), 'Telegram-ды қосу')),
+      h('p', { class: 'small muted' }, 'Бот: ', bot));
+  }
+
+  async function connect() {
+    let res;
+    try { res = await post('/telegram/link'); } catch (e) { return showError(e); }
+    window.open(res.url, '_blank', 'noopener');
+    clear(card, head(false),
+      h('ol', { class: 'steps' },
+        h('li', {}, 'Telegram ашылды. Ашылмаса — төмендегі батырманы басыңыз.'),
+        h('li', {}, 'Ботта «Start» (Бастау) батырмасын басыңыз.'),
+        h('li', {}, 'Осы бет өзі жаңарады. Сілтеме 15 минут жарамды.')),
+      h('div', { class: 'row' },
+        h('a', { class: 'btn primary', href: res.url, target: '_blank', rel: 'noopener' }, icon('send'), 'Telegram-да ашу'),
+        h('button', { class: 'btn ghost', onclick: render }, 'Бас тарту')));
+    let tries = 0;
+    poll = setInterval(async () => {
+      if (!card.isConnected || ++tries > 100) return clearInterval(poll);
+      try {
+        const st = await get('/telegram/status');
+        if (st.linked) { toast('Telegram қосылды', 'success'); render(); }
+      } catch { /* желі қатесі — келесі жолы */ }
+    }, 3000);
+  }
+
+  render();
+  return card;
+}
+
 // ---------------------------------------------------------------- браузер хабарламалары
 
 function notifyCard() {
@@ -139,7 +201,7 @@ export function profileView(root) {
         h('button', { class: 'btn primary', type: 'submit' }, 'Сақтау')),
       h('form', { class: 'card stack', novalidate: true, onsubmit: savePwd }, h('h3', {}, 'Құпиясөзді өзгерту'), pwd.el,
         h('button', { class: 'btn primary', type: 'submit' }, 'Өзгерту'))),
-    h('div', { class: 'grid-2 even', style: { marginTop: '1rem' } }, mfaPlaceholder, notifyCard()),
+    h('div', { class: 'grid-2 even', style: { marginTop: '1rem' } }, mfaPlaceholder, notifyCard(), telegramCard()),
     h('div', { class: 'card', style: { marginTop: '1rem' } },
       h('button', { class: 'btn danger', onclick: async () => {
         try { await post('/auth/logout'); } catch { /* ignore */ }

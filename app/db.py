@@ -156,6 +156,19 @@ CREATE TABLE IF NOT EXISTS email_outbox (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_outbox_created ON email_outbox(created_at);
+
+CREATE TABLE IF NOT EXISTS telegram_links (
+    code_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_telegram (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+    chat_id TEXT NOT NULL UNIQUE,
+    tg_username TEXT,
+    linked_at TEXT NOT NULL
+);
 """
 
 
