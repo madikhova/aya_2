@@ -159,3 +159,16 @@ def test_attack_simulation_and_clear(as_, db):
 def test_staff_reports_not_scored(as_):
     inc = new_incident(as_("operator"))
     assert as_("operator").get(f"/api/incidents/{inc['id']}").json["risk"]["score"] == 0
+
+
+def test_real_client_ip_behind_render_proxies(app):
+    from app.security import client_ip
+    cases = [
+        ("1.2.3.4, 10.27.241.3", "1.2.3.4"),                      # CDN → Render балансировщигі
+        ("6.6.6.6, 5.6.7.8, 10.30.53.220", "5.6.7.8"),            # сол жақтағы жалған мән елеусіз
+        ("10.1.1.1", "10.9.9.9"),                                 # бәрі ішкі → remote_addr
+    ]
+    for header, expected in cases:
+        with app.test_request_context("/", headers={"X-Forwarded-For": header},
+                                      environ_base={"REMOTE_ADDR": "10.9.9.9"}):
+            assert client_ip() == expected

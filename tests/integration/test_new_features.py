@@ -272,6 +272,6 @@ def test_email_log_grouped(as_, db):
     res = admin.get("/api/admin/emails?group=1").json
     assert res["grouped"] is True and res["meta"]["total"] == 2
     same = next(r for r in res["items"] if r["to_email"] == "same@test.kz")
-    assert same["count"] == 3 and [l["body"] for l in same["letters"]] == ["хат 2", "хат 1", "хат 0"]
+    assert same["count"] == 3 and [m["body"] for m in same["letters"]] == ["хат 2", "хат 1", "хат 0"]
     assert same["first_at"] < same["created_at"] and same["status"] == "logged"
     assert res["items"][0]["to_email"] == "other@test.kz"  # соңғы хат бірінші

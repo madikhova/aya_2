@@ -1,5 +1,6 @@
 """Безопасность: хеширование паролей, JWT, CSRF, роли, rate limit, заголовки, очистка ввода."""
 import hmac
+import ipaddress
 import re
 import secrets
 import threading
@@ -222,8 +223,31 @@ class RateLimiter:
 limiter = RateLimiter()
 
 
+_INTERNAL_NETS = [ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+    "::1/128", "fc00::/7", "fe80::/10")]
+
+
+def _is_internal(value: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(value)
+    except ValueError:
+        return True
+    return any(ip in net for net in _INTERNAL_NETS)
+
+
 def client_ip() -> str:
-    # За прокси Render/Heroku реальный IP приходит в X-Forwarded-For (ProxyFix настроен в create_app)
+    """Клиенттің нақты IP-і.
+
+    Render-де сұрау бірнеше прокси арқылы өтеді (CDN → балансировщик), сондықтан `remote_addr`
+    ішкі 10.x адресі болып қалады. X-Forwarded-For тізімін оңнан солға қарап, ішкі желі емес
+    бірінші адресті аламыз: оны біздің прокси қосқан, клиент оны жалғандай алмайды
+    (клиент тек тізімнің сол жағына жазба қоса алады).
+    """
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    for part in reversed([p.strip() for p in forwarded.split(",") if p.strip()]):
+        if not _is_internal(part):
+            return part
     return request.remote_addr or "unknown"
 
 
