@@ -233,6 +233,7 @@ def test_repair_records_with_proxy_ip(app, as_, db):
     assert row["ip_hash"] == f"proxy-{inc['id']}" and [x["code"] for x in json.loads(row["reasons"])] == ["no_phone"]
     assert antifraud.is_proxy_ip("172.71.146.177") and antifraud.is_proxy_ip("10.0.0.1")
     assert not antifraud.is_proxy_ip("95.56.1.1")
+    assert not antifraud.is_proxy_ip("203.0.113.66")  # шабуыл демосының адресі — прокси емес
 
 
 def test_overview_lists_only_pending_by_default(as_, db):

@@ -168,6 +168,11 @@ CDN_NETS = [ipaddress.ip_network(n) for n in (
     "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22")]
 
 
+INTERNAL_NETS = [ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+    "::1/128", "fc00::/7", "fe80::/10")]
+
+
 def _is_proxy_org(geo: dict | None) -> bool:
     return bool(geo) and "cloudflare" in (geo.get("org") or "").lower()
 
@@ -178,7 +183,8 @@ def is_proxy_ip(ip: str | None) -> bool:
         addr = ipaddress.ip_address(ip or "")
     except ValueError:
         return True
-    return addr.is_private or any(addr in net for net in CDN_NETS)
+    # is_private қолданылмайды: ол құжаттама адрестерін (203.0.113.0/24 — шабуыл демосы) де «жеке» деп санайды
+    return any(addr in net for net in (*INTERNAL_NETS, *CDN_NETS))
 
 
 def schedule_geo(incident_id: int, ip: str) -> None:
