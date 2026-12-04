@@ -155,6 +155,9 @@ def _load_current_user():
     db = get_db()
     if db.one("SELECT jti FROM revoked_tokens WHERE jti = ?", (claims["jti"],)):
         raise ApiError(401, "token_revoked", "Сессия аяқталған, қайта кіріңіз")
+    from .account_guard import touch_session
+
+    touch_session(claims["jti"])
 
     # CSRF нужен только когда браузер сам прикладывает cookie
     if via_cookie and request.method not in SAFE_METHODS:

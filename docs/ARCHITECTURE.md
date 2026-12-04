@@ -56,6 +56,9 @@ erDiagram
   users ||--o{ password_resets : "қалпына келтіру"
   users ||--o| user_telegram : "Telegram чаты"
   incidents ||--o| incident_risk : "тәуекел бағасы"
+  users ||--o{ user_sessions : "сессиялар"
+  users ||--o{ known_devices : "құрылғылар"
+  audit_logs ||--|| audit_chain : "хеш-тізбек звеносы"
 
   users {
     int id PK
@@ -194,6 +197,31 @@ erDiagram
     text campaign
     text verdict
   }
+  user_sessions {
+    text jti PK
+    int user_id FK
+    text ip
+    text device
+    text last_seen_at
+    text revoked_at
+  }
+  known_devices {
+    int user_id PK
+    text fingerprint PK
+    text label
+  }
+  login_failures {
+    int id PK
+    text email_hash
+    text ip_hash
+    text created_at
+  }
+  audit_chain {
+    int seq PK
+    int log_id UK
+    text prev_hash
+    text hash
+  }
   blocked_ips {
     text ip_hash PK
     text reason
@@ -261,6 +289,10 @@ stateDiagram-v2
 | CSV-инъекциялар | `= + - @` таңбаларынан басталатын ұяшықтар экрандалады |
 | Clickjacking және т.б. | `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `Referrer-Policy`, `Permissions-Policy`, HTTPS-те HSTS |
 | Жалған / үйлестірілген хабарламалар (патрульді алдау) | `app/antifraud.py`: әр азамат өтінішіне 0–100 тәуекел бағасы (бот User-Agent, шетелдік IP/хостинг — GeoIP, Қазақстаннан тыс уақыт белдеуі, жаңа аккаунт, телефонсыз, бұрынғы жалған хабарламалар, жиі жіберу, бұғатталған желі, сілтеме). Науқандар: бір IP-ден ≥3 аккаунт (`ip:`), әртүрлі аккаунттан бірдей мәтін — сөздер жиынының SHA-256 саусақ ізі (`text:`), 15 минутта бір түрдің кенеттен көбеюі (`surge:`). Өтініш **ешқашан жойылмайды** — оператор тексеріп шешім қабылдайды; «жалған» шешімі аудитке жазылады. IP тұзды хешпен салыстырылады, ал тергеу үшін ашық IP тек operator/admin-ге көрінеді |
+| Құпиясөзді іріктеу / credential stuffing | IP-ге rate limit + (email, IP) бойынша 5 қате → 15 мин бұғаттау (`423`); бұғаттау кезінде құпиясөз тексерілмейді. Жұп бойынша болғандықтан шабуылдаушы бөтен аккаунтты бәріне бұғаттай алмайды (DoS); жоқ email-дер де бірдей есептеледі. Иесіне Telegram/email ескерту, аудитте `account_locked` |
+| Ұрланған сессия / бөтен құрылғы | жаңа құрылғыдан кіру ескертуі (ОЖ мен браузер нұсқасынсыз саусақ ізі); `user_sessions` — сессиялар тізімі және кез келгенін жабу (`revoked_tokens`); құпиясөз ауысқанда басқа сессиялар жабылады |
+| Аудит журналын жасырын өзгерту (ізді жою) | `audit_chain`: `hash_n = HMAC-SHA256(SECRET_KEY, n ‖ hash_{n-1} ‖ жазба)`. Өзгерту, өшіру, звеноны өшіру, тізбектен тыс жазба анықталады; кілтсіз тізбекті қайта есептеу мүмкін емес; `seq` PRIMARY KEY болғандықтан параллель жазуда тізбек тармақталмайды. Шектеуі: соңғы жазбаларды звеносымен бірге кесіп тастау тек тізбек басының (`head`) сақталған мәнімен салыстырғанда анықталады |
+| Осал тәуелділіктер мен образ | CI: Bandit (HIGH — pipeline тоқтайды), pip-audit (CVE), Trivy (образ, CRITICAL/HIGH); Dependabot апта сайын жаңарту PR-ын ашады |
 | Құпия деректер | тек орта айнымалыларынан; `SECRET_KEY` болмаса production іске қосылмайды; контейнер артықшылықсыз пайдаланушымен жұмыс істейді |
 
 ## Логтау және мониторинг

@@ -45,6 +45,8 @@ class Config:
 
     MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "10"))
     LOGIN_RATE_LIMIT = int(os.getenv("LOGIN_RATE_LIMIT", "10"))  # попыток в минуту с одного IP
+    LOCKOUT_THRESHOLD = int(os.getenv("LOCKOUT_THRESHOLD", "5"))  # қате құпиясөз → (email, IP) бұғаттау
+    LOCKOUT_MINUTES = int(os.getenv("LOCKOUT_MINUTES", "15"))
     SEED_DEMO = _bool("SEED_DEMO", True)
     # Демо-номер «102»: звонок и WhatsApp с сайта идут на этот номер (формат +7XXXXXXXXXX)
     EMERGENCY_PHONE = os.getenv("EMERGENCY_PHONE", "+77021472239")

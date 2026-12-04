@@ -23,6 +23,8 @@ QAMQOR 2.0 — азаматтар полицияға оқиға туралы х�
 - **Жауап беру уақыты бойынша есеп:** кезеңдер (қабылдау → тағайындау → жолға шығу → келу → жабылу), медиана, 90-перцентиль, 15 минуттық норматив, аудандар/басымдық/патрульдер бойынша.
 - **Жылу картасы:** оқиғалар жиі болатын аймақтар картада қызылмен көрсетіледі.
 - **Киберқауіпсіздік (жалған хабарламаларға қарсы):** әр өтінішке 0–100 тәуекел бағасы қойылады — бот/скрипт клиенті, шетелдік IP/VPN (GeoIP), Қазақстаннан тыс уақыт белдеуі, жаңа аккаунт, бір желіден бірнеше аккаунт, бірдей мәтін, бір түрдегі шақырулардың кенеттен көбеюі, бұрынғы жалған хабарламалар. Үйлестірілген шабуыл (мысалы, «банк терминалына шабуыл» туралы әр ауданнан жалған хабарламалар) **науқан** ретінде топталып, операторға қызыл баннермен көрсетіледі. Оператор өтініштің құрылғысын, IP-адресін, IP бойынша орнын, браузерін, уақыт белдеуін, орын көзін (GPS/карта) көреді және «Шынайы» / «Жалған хабарлама» деп белгілейді; әкімші желіні бұғаттай алады және шабуылды модельдей алады. Шұғыл хабарлама ешқашан жойылмайды — тек тексеруге белгіленеді — `app/antifraud.py`, `app/routes/security.py`, `static/js/views/security.js`.
+- **Аккаунтты бұзудан қорғау:** бір email-ге бір IP-ден 5 рет қате құпиясөз → осы желіден 15 минутқа бұғаттау (`423`) және иесіне Telegram/email ескерту; жаңа құрылғыдан кірсе — «Бұл сіз бе?» ескертуі; профильде **Белсенді сессиялар** (құрылғы, IP, соңғы белсенділік) және «Басқа құрылғылардан шығу»; құпиясөз ауысқанда басқа құрылғылар автоматты шығарылады — `app/account_guard.py`.
+- **Аудит журналының тұтастығы:** әр жазба алдыңғысының хешімен байланысқан HMAC-SHA256 тізбегі; жазбаны дерекқорда тікелей өзгертсе, өшірсе немесе тізбекті айналып қосса, «Тұтастықты тексеру» нақты қай жазба екенін көрсетеді — `app/audit_chain.py`.
 - **Telegram-бот:** азаматқа мәртебе өзгерісі, операторға жаңа шақыру, патрульге жаңа тапсырма (Google Maps маршрутымен) Telegram-ға келеді; ботта `/status`, `/stop` командалары. Аккаунт профильден бір реттік сілтемемен қосылады — `app/telegram.py`, `app/routes/telegram.py`.
 
 ## Технологиялар
@@ -30,7 +32,7 @@ QAMQOR 2.0 — азаматтар полицияға оқиға туралы х�
 - **Backend:** Python 3.12, Flask 3, pydantic 2 (валидация), PyJWT, scrypt (құпиясөздерді хештеу)
 - **Дерекқор:** PostgreSQL 16 (production, docker-compose), SQLite (әзірлеу және тесттер); ORM-модельдер — `app/models.py`
 - **Frontend:** таза JavaScript-тегі SPA (ES-модульдер, жинаусыз), Leaflet + OpenStreetMap картасы, өз SVG-графиктері; бейімделгіш дизайн (компьютерде бүйір мәзір, телефонда төменгі мәзір)
-- **DevOps:** Docker, docker-compose, GitHub Actions (тексеру → тесттер → PostgreSQL smoke + k6 → GHCR-ға образ → Render-ге деплой), Prometheus + Grafana, k6
+- **DevOps:** Docker, docker-compose, GitHub Actions (тексеру → тесттер → қауіпсіздік сканері: Bandit, pip-audit, Trivy → PostgreSQL smoke + k6 → GHCR-ға образ → Render-ге деплой), Prometheus + Grafana, k6
 
 ## Жылдам іске қосу (жергілікті, 2 минут)
 
@@ -94,6 +96,7 @@ docker compose up -d --build
 - `/api/admin/users`, `/api/admin/incident-types`, `/api/admin/cameras`, `/api/admin/audit-logs`, `/api/admin/emails`, `/api/admin/system` — әкімші API-лері.
 - `GET/POST/DELETE /api/telegram/link`, `GET /api/telegram/status` — Telegram-ды қосу/өшіру; `POST /api/telegram/webhook` — бот жаңартулары (құпия тақырыппен).
 - `GET /api/security/overview`, `POST /api/incidents/{id}/verdict`, `GET/POST/DELETE /api/security/blocked-ips`, `POST /api/security/simulate[/clear]` — киберқауіпсіздік орталығы: күдікті өтініштер, шабуыл науқандары, тексеру шешімі, IP бұғаттау, шабуылды модельдеу.
+- `GET /api/auth/sessions`, `DELETE /api/auth/sessions/{id}`, `POST /api/auth/sessions/revoke-others` — белсенді сессиялар; `GET /api/security/audit-chain` — аудит журналының тұтастығын тексеру.
 - `GET /api/health` — сервер мен дерекқордың күйі; `GET /api/metrics` — Prometheus метрикалары.
 
 Қорғалған API-лер HttpOnly cookie (браузер) немесе `Authorization: Bearer <token>` тақырыбы арқылы жұмыс істейді; cookie-мен өзгертетін сұрауларға `X-CSRF-Token` керек.
@@ -101,7 +104,7 @@ docker compose up -d --build
 ## Тесттер
 
 ```bash
-pytest                                  # 163 тест: unit + integration
+pytest                                  # 172 тест: unit + integration
 pytest --cov=app --cov-report=term      # қамту пайызымен
 python scripts/smoke_test.py http://localhost:5000   # іске қосылған серверді тексеру
 k6 run loadtest/k6.js                   # жүктеме тесті (PROFILE=smoke|load|stress)
@@ -125,7 +128,11 @@ qamqor/
 │   ├── monitoring.py         # JSON-логтар, X-Request-ID, Prometheus метрикалары, аудит
 │   ├── errors.py             # қателердің бірыңғай форматы
 │   ├── seed.py               # анықтамалықтар және демо-деректер
-│   └── routes/               # REST API: auth, incidents, patrols, admin, stats
+│   ├── antifraud.py          # жалған хабарламалардың тәуекел бағасы, шабуыл науқандары, GeoIP
+│   ├── account_guard.py      # аккаунтты бұғаттау, жаңа құрылғы ескертуі, белсенді сессиялар
+│   ├── audit_chain.py        # аудит журналының HMAC хеш-тізбегі
+│   ├── telegram.py · mailer.py · totp.py · tracking.py
+│   └── routes/               # REST API: auth, incidents, patrols, admin, stats, security, telegram
 ├── static/                   # frontend (SPA)
 │   ├── index.html, css/app.css, img/logo.svg, img/hero.jpg
 │   └── js/  api.js · ui.js · store.js · app.js · views/*.js (cctv.js — бейнебақылау)
@@ -134,7 +141,8 @@ qamqor/
 ├── monitoring/               # prometheus.yml, alerts.yml, grafana (datasource + dashboard)
 ├── scripts/smoke_test.py
 ├── docs/                     # API, архитектура, деплой, пайдаланушы нұсқаулығы, жоспар, тесттер
-├── .github/workflows/ci.yml  # CI/CD
+├── .github/workflows/ci.yml  # CI/CD (+ security scan)
+├── .github/dependabot.yml    # тәуелділіктерді автоматты жаңарту
 ├── Dockerfile · docker-compose.yml · gunicorn.conf.py · render.yaml · Procfile
 └── requirements.txt · requirements-dev.txt · pyproject.toml · .env.example
 ```
@@ -162,17 +170,17 @@ qamqor/
 | Негізгі функционал | өтініштер, мәртебелер, патрульді қашықтық бойынша тағайындау, чат, файлдар, бағалау, карта, камералар |
 | Әкімші панелі | `static/js/views/admin.js` — пайдаланушылар, патрульдер, түрлер, камералар, аудит, мониторинг |
 | Бейімделгіш интерфейс | `static/css/app.css` (mobile-first, телефонда кестелер карточкаға айналады) |
-| Дерекқор және ORM | 17 кесте, индекстер, сыртқы кілттер — `app/db.py`; ORM-мәндер — `app/models.py` |
+| Дерекқор және ORM | 21 кесте, индекстер, сыртқы кілттер — `app/db.py`; ORM-мәндер — `app/models.py` |
 | REST API | `/api/...`, JSON, дұрыс кодтар 200/201/204/400/401/403/404/409/413/415/422/429 |
 | Валидация және қателер | клиентте: `ui.js` ішіндегі `buildForm`; серверде: pydantic + қателердің бірыңғай форматы |
 | Іздеу және сүзгі | өтініштер, пайдаланушылар, патрульдер, камералар, аудит |
 | Сұрыптау және беттеу | `app/listing.py`, сұрыптау тек ақ тізім бойынша |
 | Логтау және мониторинг | JSON-логтар, дерекқордағы аудит, `/api/metrics`, `/api/health`, Grafana, ескертулер |
-| Тесттер | 163 pytest-тест (unit + integration), CI-да PostgreSQL-ге қарсы smoke және k6 |
-| Қауіпсіздік | scrypt, 2FA (TOTP), құпиясөзді қауіпсіз қалпына келтіру, енгізуді тазалау, параметрленген сұраулар, CSP, CSRF, rate limit, файлдарды қолтаңба бойынша тексеру; жалған/үйлестірілген хабарламаларды анықтау (тәуекел бағасы, шабуыл науқандары, IP бұғаттау) |
+| Тесттер | 172 pytest-тест (unit + integration), CI-да PostgreSQL-ге қарсы smoke және k6 |
+| Қауіпсіздік | scrypt, 2FA (TOTP), құпиясөзді қауіпсіз қалпына келтіру, енгізуді тазалау, параметрленген сұраулар, CSP, CSRF, rate limit, файлдарды қолтаңба бойынша тексеру; жалған/үйлестірілген хабарламаларды анықтау (тәуекел бағасы, шабуыл науқандары, IP бұғаттау); аккаунтты бұғаттау, жаңа құрылғы ескертуі, белсенді сессиялар; аудит журналының хеш-тізбегі |
 | Деплой | Render: https://qamqor-2c5u.onrender.com, `render.yaml` (Blueprint), `main`-ден автоматты деплой |
 | Docker | `Dockerfile`, `docker-compose.yml` |
-| CI/CD | `.github/workflows/ci.yml` |
+| CI/CD | `.github/workflows/ci.yml` (lint, тесттер, Bandit + pip-audit + Trivy, PostgreSQL smoke + k6, GHCR, деплой); `.github/dependabot.yml` |
 | Жүктеме тесті | `loadtest/k6.js` (CI-да, PostgreSQL): 50 VU, 18 092 сұрау, p95 = 66,1 мс, қателер 0% |
 
 ## Маңызды шектеулер

@@ -122,14 +122,18 @@ flowchart LR
   push[push / PR] --> lint[Lint<br/>ruff + JS]
   push --> test[pytest<br/>coverage]
   test --> pg[PostgreSQL smoke<br/>+ k6 жүктеме]
+  push --> sec[Security<br/>Bandit + pip-audit + Trivy]
   lint --> docker[Docker build<br/>GHCR-ға push]
   test --> docker
+  sec --> docker
   docker --> deploy[Render-ге деплой<br/>тек main]
   pg --> deploy
   deploy --> health[/api/health тексеру]
 ```
 
-Әр іске қосудың артефактілері: `coverage.xml`, `junit.xml`, `k6-summary.json`, `app.log`.
+Әр іске қосудың артефактілері: `coverage.xml`, `junit.xml`, `k6-summary.json`, `app.log`, `security-reports` (`bandit-report.txt`, `pip-audit.txt`, `trivy-report.txt`).
+
+**Security** job: Bandit — Python кодындағы қауіпті үлгілер (HIGH табылса, pipeline тоқтайды); pip-audit — `requirements.txt` тәуелділіктеріндегі белгілі CVE; Trivy — Docker образындағы ОЖ пакеттері мен кітапханалардың CRITICAL/HIGH осалдықтары. pip-audit пен Trivy нәтижесі job summary-ге жазылады. `.github/dependabot.yml` апта сайын pip, GitHub Actions және Docker тәуелділіктерін тексеріп, жаңарту PR-ын ашады.
 
 
 ## Telegram-ботты қосу

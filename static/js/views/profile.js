@@ -161,6 +161,36 @@ function notifyCard() {
 }
 
 
+// ---------------------------------------------------------------- белсенді сессиялар
+
+function sessionsCard() {
+  const card = h('div', { class: 'card stack', style: { marginTop: '1rem' } });
+  async function render() {
+    let items = [];
+    try { items = (await get('/auth/sessions')).items; } catch (e) { showError(e); }
+    const others = items.filter((s) => !s.current).length;
+    clear(card,
+      h('div', { class: 'row between' },
+        h('h3', { style: { margin: 0 } }, icon('lock'), ' Белсенді сессиялар'),
+        others ? h('button', { class: 'btn danger sm', onclick: async () => {
+          try { const r = await post('/auth/sessions/revoke-others'); toast(`${r.revoked} құрылғы шығарылды`, 'success'); render(); } catch (e) { showError(e); }
+        } }, icon('logout'), 'Басқа құрылғылардан шығу') : null),
+      h('p', { class: 'muted small' }, 'Аккаунтыңызға кірген құрылғылар. Танымайтын құрылғыны көрсеңіз — оны шығарып, құпиясөзді ауыстырыңыз. Жаңа құрылғыдан кірсе, сізге Telegram мен email-ге ескерту келеді.'),
+      items.length ? h('table', { class: 'data compact' },
+        h('thead', {}, h('tr', {}, ['Құрылғы', 'IP', 'Кірген уақыты', 'Соңғы белсенділік', ''].map((t) => h('th', {}, t)))),
+        h('tbody', {}, items.map((s) => h('tr', {},
+          h('td', {}, s.device || '—', s.current ? h('span', { class: 'chip', style: { marginLeft: '.4rem' } }, 'Осы құрылғы') : null),
+          h('td', { class: 'mono small', 'data-no-i18n': '' }, s.ip || '—'),
+          h('td', { class: 'small' }, fmtDate(s.created_at)),
+          h('td', { class: 'small' }, fmtDate(s.last_seen_at)),
+          h('td', {}, s.current ? null : h('button', { class: 'btn ghost sm', onclick: async () => {
+            try { await del(`/auth/sessions/${s.id}`); toast('Сессия жабылды', 'success'); render(); } catch (e) { showError(e); }
+          } }, 'Шығару')))))) : h('p', { class: 'small muted' }, 'Сессия жоқ.'));
+  }
+  render();
+  return card;
+}
+
 export function profileView(root) {
   const u = state.user;
   const info = buildForm([
@@ -202,6 +232,7 @@ export function profileView(root) {
       h('form', { class: 'card stack', novalidate: true, onsubmit: savePwd }, h('h3', {}, 'Құпиясөзді өзгерту'), pwd.el,
         h('button', { class: 'btn primary', type: 'submit' }, 'Өзгерту'))),
     h('div', { class: 'grid-2 even', style: { marginTop: '1rem' } }, mfaPlaceholder, notifyCard(), telegramCard()),
+    sessionsCard(),
     h('div', { class: 'card', style: { marginTop: '1rem' } },
       h('button', { class: 'btn danger', onclick: async () => {
         try { await post('/auth/logout'); } catch { /* ignore */ }

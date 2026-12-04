@@ -156,6 +156,18 @@ curl -s "localhost:5000/api/incidents?q=абай&status=open&sort=priority&order
 
 Барлық `/admin/*` — тек `admin` рөлі.
 
+## Сессиялар және аккаунт қорғауы
+
+`POST /auth/login`: бір email-ге бір IP-ден 15 минутта 5 рет қате құпиясөз → `423 account_locked` (осы желіден 15 минут; иесіне Telegram/email ескерту). Жоқ email-дер де дәл солай есептеледі. Шектеулер: `LOCKOUT_THRESHOLD`, `LOCKOUT_MINUTES`.
+
+| Әдіс | Жол | Сипаттама |
+|---|---|---|
+| GET | `/auth/sessions` | белсенді сессиялар: `{items: [{id, role, ip, device, created_at, last_seen_at, expires_at, current}]}` (`id` — jti-дің алғашқы 12 таңбасы) |
+| DELETE | `/auth/sessions/{id}` | сессияны жабу (токен кері қайтарылады); ағымдағы сессия — 409 |
+| POST | `/auth/sessions/revoke-others` | ағымдағыдан басқасының бәрін жабу → `{revoked}` |
+
+Құпиясөз ауысқанда (`PATCH /auth/me`) басқа сессиялар, құпиясөз қалпына келтірілгенде — барлық сессиялар жабылады.
+
 ## Киберқауіпсіздік
 
 Өтініштер тізімі мен карточкасында `operator`/`admin` үшін қосымша `risk` өрісі қайтарылады (азамат пен патрульге берілмейді):
@@ -173,13 +185,16 @@ curl -s "localhost:5000/api/incidents?q=абай&status=open&sort=priority&order
 
 | Әдіс | Жол | Рөл | Сипаттама |
 |---|---|---|---|
-| GET | `/security/overview` | operator, admin | 24 сағаттағы санағыштар, бұғатталған желілер, сәтсіз кірулер, белсенді науқандар (`campaigns`), 72 сағаттағы күдікті өтініштер (`flagged`) |
+| GET | `/security/overview` | operator, admin | 24 сағаттағы санағыштар (оның ішінде `locked_accounts`, `new_device_logins`, `recent_account_events`), бұғатталған желілер, сәтсіз кірулер, белсенді науқандар (`campaigns`), 72 сағаттағы күдікті өтініштер (`flagged`) |
 | POST | `/incidents/{id}/verdict` | operator, admin | `{verdict: "genuine"\|"false", note?}`. `false` — өтініш «Қабылданбады» болып жабылады, патруль босатылады, аудитке жазылады |
 | GET | `/security/blocked-ips` | admin | бұғатталған желілер (тек хеш) |
 | POST | `/security/blocked-ips` | admin | `{incident_id, reason?}` — сол өтініштің IP-ін бұғаттау |
 | DELETE | `/security/blocked-ips/{hash}` | admin | бұғаттауды алу |
 | POST | `/security/simulate` | admin | демо-шабуыл: 3 бот-аккаунттан 6 «банк терминалына шабуыл» өтініші (IP 203.0.113.66 — RFC 5737 құжаттама адресі) |
 | POST | `/security/simulate/clear` | admin | модельдеу деректерін өшіру |
+| GET | `/security/audit-chain` | admin | аудит журналының хеш-тізбегін тексеру: `{ok, checked, legacy, problems: [{seq, log_id, code, text}], head, demo_tampered}`; `code`: `log_modified`, `log_deleted`, `chain_broken`, `unchained` |
+| POST | `/security/simulate/tamper` | admin | демо: арнайы журнал жазбасын құрып, оны тікелей SQL-мен өзгерту |
+| POST | `/security/simulate/tamper/restore` | admin | демо-жазбаны бастапқы күйіне қайтару |
 
 ## Статистика
 

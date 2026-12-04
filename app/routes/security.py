@@ -6,7 +6,7 @@ from typing import Literal
 from flask import Blueprint, g, jsonify, request
 from pydantic import Field
 
-from .. import antifraud
+from .. import antifraud, audit_chain
 from ..db import get_db, utcnow
 from ..errors import ApiError, not_found
 from ..monitoring import audit
@@ -70,6 +70,14 @@ def overview():
         "blocked_ips": db.scalar("SELECT COUNT(*) AS c FROM blocked_ips"),
         "failed_logins": db.scalar("SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'login_failed' AND created_at >= ?",
                                    (since,)),
+        "locked_accounts": db.scalar("SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'account_locked' "
+                                     "AND created_at >= ?", (since,)),
+        "new_device_logins": db.scalar("SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'login_new_device' "
+                                       "AND created_at >= ?", (since,)),
+        "recent_account_events": db.query(
+            "SELECT a.id, a.action, a.details, a.ip, a.created_at, u.email AS user_email FROM audit_logs a "
+            "LEFT JOIN users u ON u.id = a.user_id WHERE a.action IN ('account_locked', 'login_new_device') "
+            "ORDER BY a.id DESC LIMIT 10"),
         "campaigns": antifraud.active_campaigns(24),
         "flagged": flagged,
     })
@@ -198,3 +206,40 @@ def clear_simulation():
     db.execute("UPDATE users SET is_active = 0 WHERE email LIKE ?", (f"%@{SIM_DOMAIN}",))
     audit("attack_simulation_cleared", "security", None, f"{len(rows)} өтініш")
     return jsonify({"closed": len(rows)})
+
+
+# ---------------------------------------------------------------- аудит журналының тұтастығы
+
+TAMPER_ORIGINAL = "Демо: оператор №10001 өтінішті «Қабылданбады» деп жапты"
+TAMPER_FORGED = "Демо: оператор №10001 өтінішті «Аяқталды» деп жапты"
+
+
+@bp.get("/security/audit-chain")
+@roles_required("admin")
+def audit_chain_verify():
+    result = audit_chain.verify(get_db())
+    result["demo_tampered"] = bool(get_db().scalar(
+        "SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'tamper_demo' AND details = ?", (TAMPER_FORGED,)))
+    return jsonify(result)
+
+
+@bp.post("/security/simulate/tamper")
+@roles_required("admin")
+def simulate_tamper():
+    """Демо: қаскүнем дерекқорға кіріп, журналдағы жазбаны «түзетті» деп модельдеу.
+
+    Нақты жазбалар өзгертілмейді — арнайы демо-жазба құрылып, кейін тікелей SQL-мен өзгертіледі
+    (қосымша кодын айналып өтетін шабуыл осылай көрінеді).
+    """
+    db = get_db()
+    log_id = audit("tamper_demo", "audit", None, details=TAMPER_ORIGINAL)
+    db.execute("UPDATE audit_logs SET details = ? WHERE id = ?", (TAMPER_FORGED, log_id))
+    return jsonify({"ok": True, "log_id": log_id})
+
+
+@bp.post("/security/simulate/tamper/restore")
+@roles_required("admin")
+def restore_tamper():
+    n = get_db().execute("UPDATE audit_logs SET details = ? WHERE action = 'tamper_demo' AND details = ?",
+                         (TAMPER_ORIGINAL, TAMPER_FORGED))
+    return jsonify({"ok": True, "restored": n})

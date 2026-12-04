@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, current_app, g, jsonify, request
 
+from .. import account_guard as guard
 from .. import totp
 from ..db import get_db, utcnow
 from ..errors import ApiError
@@ -44,6 +45,8 @@ def _json():
 
 def _session_response(user: dict, status: int = 200):
     token, csrf = issue_token(user)
+    claims = decode_token(token)
+    guard.on_login(user, claims["jti"], datetime.fromtimestamp(claims["exp"], tz=timezone.utc), client_ip())
     body = {"user": user, "access_token": token, "csrf_token": csrf}
     resp = jsonify(body)
     resp.status_code = status
@@ -79,13 +82,18 @@ def login():
         metrics.inc("login_rate_limited")
         raise ApiError(429, "too_many_requests", "Тым көп кіру әрекеті. Бір минуттан кейін қайталаңыз.")
     data = LoginIn.model_validate(_json())
+    _check_lock(data.email, ip)  # бұғатталса — құпиясөз тексерілмейді де
     db = get_db()
     row = db.one(f"SELECT {PUBLIC_USER_FIELDS}, password_hash FROM users WHERE email = ?", (data.email,))
     # Одинаковое сообщение для «нет пользователя» и «неверный пароль» — не раскрываем, какие email существуют
     if not row or not verify_password(row["password_hash"], data.password):
         audit("login_failed", "user", row["id"] if row else None, details=data.email,
               user_id=row["id"] if row else None)
+        if guard.register_failure(data.email, ip, row):
+            metrics.inc("account_locked")
+            _check_lock(data.email, ip)
         raise ApiError(401, "invalid_credentials", "Email немесе құпиясөз қате")
+    guard.clear_failures(data.email, ip)
     if not row["is_active"]:
         raise ApiError(403, "account_disabled", "Аккаунт бұғатталған. Әкімшіге хабарласыңыз.")
     row.pop("password_hash")
@@ -94,6 +102,15 @@ def login():
         audit("login_mfa_required", "user", row["id"], user_id=row["id"])
         return jsonify({"mfa_required": True, "mfa_token": issue_mfa_token(row)})
     return _finish_login(row)
+
+
+def _check_lock(email: str, ip: str) -> None:
+    until = guard.locked_until(email, ip)
+    if until:
+        minutes = max(1, int((until - datetime.now(timezone.utc)).total_seconds() // 60) + 1)
+        raise ApiError(423, "account_locked",
+                       f"Қате құпиясөз тым көп енгізілді. Бұл аккаунтқа осы желіден (IP) кіру {minutes} минутқа "
+                       "бұғатталды. Аккаунт иесіне ескерту жіберілді.")
 
 
 def _finish_login(row: dict):
@@ -245,6 +262,7 @@ def reset_password():
     if not row or row["used_at"] or row["expires_at"] < utcnow():
         raise ApiError(400, "invalid_reset_token", "Сілтеме жарамсыз немесе мерзімі өтті. Жаңа сілтеме сұраңыз.")
     db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(data.new_password), row["user_id"]))
+    guard.revoke_sessions(row["user_id"])  # барлық құрылғылардан шығару
     db.execute("UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
                (utcnow(), row["user_id"]))
     audit("password_reset", "user", row["user_id"], user_id=row["user_id"])
@@ -255,10 +273,41 @@ def reset_password():
 @login_required
 def logout():
     revoke_token(g.claims)
+    guard.mark_revoked(g.claims["jti"])
     audit("logout", "user", g.user["id"])
     resp = jsonify({"ok": True})
     clear_auth_cookies(resp, g.user["role"])
     return resp
+
+
+# ---------------------------------------------------------------- белсенді сессиялар
+
+
+@bp.get("/sessions")
+@login_required
+def list_sessions():
+    return jsonify({"items": guard.active_sessions(g.user["id"], g.claims["jti"])})
+
+
+@bp.delete("/sessions/<sid>")
+@login_required
+def revoke_session(sid: str):
+    if len(sid) < 8 or not sid.isalnum():
+        raise ApiError(400, "bad_request", "Жарамсыз сессия")
+    if g.claims["jti"].startswith(sid):
+        raise ApiError(409, "current_session", "Ағымдағы сессияны «Жүйеден шығу» батырмасымен жабыңыз")
+    if not guard.revoke_sessions(g.user["id"], short_id=sid):
+        raise ApiError(404, "not_found", "Сессия табылмады")
+    audit("session_revoked", "user", g.user["id"], details=sid)
+    return jsonify({"ok": True})
+
+
+@bp.post("/sessions/revoke-others")
+@login_required
+def revoke_other_sessions():
+    n = guard.revoke_sessions(g.user["id"], except_jti=g.claims["jti"])
+    audit("session_revoked", "user", g.user["id"], details=f"басқа құрылғылар: {n}")
+    return jsonify({"ok": True, "revoked": n})
 
 
 @bp.get("/me")
@@ -289,6 +338,7 @@ def update_me():
             raise ApiError(400, "wrong_password", "Ағымдағы құпиясөз қате",
                            [{"field": "current_password", "message": "Ағымдағы құпиясөз қате"}])
         changes["password_hash"] = hash_password(data.new_password)
+        guard.revoke_sessions(g.user["id"], except_jti=g.claims["jti"])  # басқа құрылғылар шығарылады
     if changes:
         merged = {**g.user, **changes}
         changes["search_text"] = user_search_text(merged["full_name"], merged["email"], merged.get("phone"))

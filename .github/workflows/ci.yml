@@ -46,6 +46,60 @@ jobs:
             coverage.xml
             junit.xml
 
+  security:
+    name: Security scan (Bandit + pip-audit + Trivy)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - run: pip install bandit pip-audit
+      # SAST: Python кодындағы қауіпті үлгілер. HIGH деңгейдегі табылым pipeline-ды тоқтатады,
+      # толық есеп (MEDIUM/LOW қоса) артефакт ретінде сақталады.
+      - name: Bandit (blocking on HIGH)
+        run: |
+          bandit -r app -f txt -o bandit-report.txt --exit-zero
+          bandit -r app -lll -ii
+      # SCA: тәуелділіктердегі белгілі осалдықтар (CVE). Нәтиже job summary-ге жазылады;
+      # түзету Dependabot PR-лары арқылы (.github/dependabot.yml).
+      - name: pip-audit (dependencies CVE)
+        run: |
+          echo "## pip-audit" >> "$GITHUB_STEP_SUMMARY"
+          if pip-audit -r requirements.txt --desc > pip-audit.txt 2>&1; then
+            echo "Белгілі осалдық табылмады ✅" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '```' >> "$GITHUB_STEP_SUMMARY"; cat pip-audit.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          cat pip-audit.txt
+      # Контейнер образын сканерлеу: ОЖ пакеттері мен Python кітапханаларындағы CRITICAL/HIGH осалдықтар
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: qamqor:scan
+          cache-from: type=gha
+      - name: Trivy image scan
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.57.1 \
+            image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0 --format table qamqor:scan > trivy-report.txt
+          cat trivy-report.txt
+      - name: Trivy summary
+        if: always()
+        run: |
+          echo "## Trivy (CRITICAL/HIGH, түзетуі бар)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"; head -c 60000 trivy-report.txt >> "$GITHUB_STEP_SUMMARY" || true; echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-reports
+          path: |
+            bandit-report.txt
+            pip-audit.txt
+            trivy-report.txt
+
   postgres-smoke-and-load:
     name: PostgreSQL smoke + k6 load test
     runs-on: ubuntu-latest
@@ -95,7 +149,7 @@ jobs:
   docker:
     name: Build & push image
     runs-on: ubuntu-latest
-    needs: [lint, test]
+    needs: [lint, test, security]
     permissions:
       contents: read
       packages: write

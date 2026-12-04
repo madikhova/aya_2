@@ -5,6 +5,7 @@ import {
   h, clear, icon, dataTable, pagination, searchBox, select, modal, buildForm, confirmDialog, toast, showError,
   fmtDate, timeAgo, ROLE, PRIORITY, PATROL_STATUS, patrolBadge, prioBadge, typeStyle, spinner,
 } from '../ui.js';
+import { integrityCard } from './security.js';
 
 const yesNo = (v) => h('span', { class: `badge ${v ? 's-free' : 's-offline'}` }, v ? 'Белсенді' : 'Өшірулі');
 
@@ -202,27 +203,30 @@ const ACTIONS = [
   ['login_mfa_failed', '2FA коды қате'], ['password_reset_requested', 'Құпиясөзді қалпына келтіру сұралды'],
   ['password_reset', 'Құпиясөз қалпына келтірілді'], ['camera_viewed', 'Камера қаралды'],
   ['telegram_linked', 'Telegram қосылды'], ['telegram_unlinked', 'Telegram өшірілді'],
+  ['account_locked', 'Аккаунт бұғатталды'], ['login_new_device', 'Жаңа құрылғыдан кіру'], ['session_revoked', 'Сессия жабылды'],
+  ['incident_flagged', 'Күдікті өтініш'], ['incident_verdict', 'Тексеру шешімі'], ['tamper_demo', 'Бұрмалау демосы'],
 ];
 const ACTION_LABEL = Object.fromEntries(ACTIONS);
 
-export function auditView(root) {
-  return crudPage(root, {
+export async function auditView(root) {
+  await crudPage(root, {
     title: 'Аудит журналы', list: '/admin/audit-logs', search: 'Email немесе мәлімет', sortDefault: ['created_at', 'desc'],
     filters: [['action', 'Барлық әрекет', ACTIONS]],
     columns: [
       { key: 'created_at', label: 'Уақыты', sortable: true, render: (r) => fmtDate(r.created_at) },
       { key: 'user_name', label: 'Пайдаланушы', render: (r) => r.user_email || '—' },
-      { key: 'action', label: 'Әрекет', sortable: true, render: (r) => h('span', { class: `badge ${r.action === 'login_failed' ? 'b-new' : 'b-accepted'}` }, ACTION_LABEL[r.action] || r.action) },
-      { key: 'entity', label: 'Нысан', render: (r) => r.entity ? `${r.entity} #${r.entity_id ?? ''}` : '—' },
+      { key: 'action', label: 'Әрекет', sortable: true, render: (r) => h('span', { class: `badge ${['login_failed', 'account_locked', 'login_new_device'].includes(r.action) ? 'b-new' : 'b-accepted'}` }, ACTION_LABEL[r.action] || r.action) },
+      { key: 'entity', label: 'Нысан', render: (r) => r.entity ? (r.entity_id != null ? `${r.entity} #${r.entity_id}` : r.entity) : '—' },
       { key: 'details', label: 'Мәлімет', render: (r) => r.details || '—' },
       { key: 'ip', label: 'IP' },
     ],
   });
+  root.querySelector('.page-head')?.after(h('div', { style: { marginBottom: '1rem' } }, integrityCard()));
 }
 
 // ---------------------------------------------------------------- хаттар журналы (email outbox)
 
-const MAIL_KINDS = [['incident_status', 'Өтініш мәртебесі'], ['password_reset', 'Құпиясөзді қалпына келтіру']];
+const MAIL_KINDS = [['incident_status', 'Өтініш мәртебесі'], ['password_reset', 'Құпиясөзді қалпына келтіру'], ['security_alert', 'Қауіпсіздік ескертуі']];
 const MAIL_STATUS = { logged: ['Журналда', 'b-accepted'], queued: ['Кезекте', 'b-assigned'], sent: ['Жіберілді', 's-free'], failed: ['Қате', 'b-new'] };
 
 export async function emailsView(root) {
