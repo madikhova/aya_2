@@ -209,43 +209,9 @@ export async function securityView(root) {
       h('div', {}, h('h1', {}, 'Киберқауіпсіздік орталығы'),
         h('div', { class: 'muted small' }, 'Жалған және үйлестірілген хабарламаларды анықтау: шұғыл өтініш ешқашан жойылмайды, тек тексеруге белгіленеді')),
       h('button', { class: 'btn ghost', onclick: () => load().catch(showError) }, icon('refresh'), 'Жаңарту')),
-    body,
-    isAdmin ? h('div', { style: { marginTop: '1rem' } }, integrityCard({ demo: true })) : null);
+    body);
   await load();
   const timer = setInterval(() => load().catch(() => {}), 15000);
   return () => clearInterval(timer);
 }
 
-// ---------------------------------------------------------------- аудит журналының тұтастығы (хеш-тізбек)
-
-export function integrityCard({ demo = false } = {}) {
-  const result = h('div', {}, h('p', { class: 'small muted' }, 'Тексерілуде…'));
-  function render(r) {
-    const legacy = r.legacy ? h('div', { class: 'small muted' }, `Тізбек енгізілгенге дейінгі ${r.legacy} ескі жазба қорғалмаған (тексерілмейді).`) : null;
-    if (r.ok) {
-      clear(result, h('div', { class: 'notice success stack-xs' },
-        h('b', {}, icon('check'), ' Журнал бүтін: ешбір жазба өзгертілмеген және өшірілмеген'),
-        h('div', { class: 'small' }, `${r.checked} жазба тексерілді`, r.head ? ' · тізбек басы ' : '',
-          r.head ? h('span', { class: 'mono', 'data-no-i18n': '' }, `#${r.head.seq} ${r.head.hash}…`) : null), legacy));
-    } else {
-      clear(result, h('div', { class: 'notice danger-notice stack-xs' },
-        h('b', {}, icon('alert'), ' Журнал бұзылған! Табылған өзгерістер:'),
-        r.problems.map((p) => h('div', { class: 'small' }, '• ', p.text)),
-        h('div', { class: 'small muted' }, `${r.checked} жазба тексерілді`), legacy));
-    }
-  }
-  const check = async () => { try { render(await get('/security/audit-chain')); } catch (e) { showError(e); } };
-  check();
-  return h('div', { class: 'card stack' },
-    h('h3', { style: { margin: 0 } }, icon('lock'), ' Аудит журналының тұтастығы'),
-    h('p', { class: 'muted small' }, 'Әр жазба алдыңғы жазбаның хешімен байланысқан (HMAC-SHA256 тізбегі). Біреу дерекқорға кіріп жазбаны өзгертсе немесе өшірсе, тексеру нақты қай жазба екенін көрсетеді.'),
-    result,
-    h('div', { class: 'row' },
-      h('button', { class: 'btn primary', onclick: check }, icon('shield'), 'Тұтастықты тексеру'),
-      demo ? h('button', { class: 'btn danger', onclick: async () => {
-        try { await post('/security/simulate/tamper'); toast('Журналдағы жазба дерекқорда тікелей өзгертілді', 'success'); check(); } catch (e) { showError(e); }
-      } }, icon('edit'), 'Бұрмалауды модельдеу') : null,
-      demo ? h('button', { class: 'btn ghost', onclick: async () => {
-        try { await post('/security/simulate/tamper/restore'); toast('Жазба қалпына келтірілді', 'success'); check(); } catch (e) { showError(e); }
-      } }, 'Қалпына келтіру') : null));
-}

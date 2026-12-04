@@ -5,7 +5,6 @@ import {
   h, clear, icon, dataTable, pagination, searchBox, select, modal, buildForm, confirmDialog, toast, showError,
   fmtDate, timeAgo, ROLE, PRIORITY, PATROL_STATUS, patrolBadge, prioBadge, typeStyle, spinner,
 } from '../ui.js';
-import { integrityCard } from './security.js';
 
 const yesNo = (v) => h('span', { class: `badge ${v ? 's-free' : 's-offline'}` }, v ? 'Белсенді' : 'Өшірулі');
 
@@ -204,12 +203,12 @@ const ACTIONS = [
   ['password_reset', 'Құпиясөз қалпына келтірілді'], ['camera_viewed', 'Камера қаралды'],
   ['telegram_linked', 'Telegram қосылды'], ['telegram_unlinked', 'Telegram өшірілді'],
   ['account_locked', 'Аккаунт бұғатталды'], ['login_new_device', 'Жаңа құрылғыдан кіру'], ['session_revoked', 'Сессия жабылды'],
-  ['incident_flagged', 'Күдікті өтініш'], ['incident_verdict', 'Тексеру шешімі'], ['tamper_demo', 'Бұрмалау демосы'],
+  ['incident_flagged', 'Күдікті өтініш'], ['incident_verdict', 'Тексеру шешімі'],
 ];
 const ACTION_LABEL = Object.fromEntries(ACTIONS);
 
-export async function auditView(root) {
-  await crudPage(root, {
+export function auditView(root) {
+  return crudPage(root, {
     title: 'Аудит журналы', list: '/admin/audit-logs', search: 'Email немесе мәлімет', sortDefault: ['created_at', 'desc'],
     filters: [['action', 'Барлық әрекет', ACTIONS]],
     columns: [
@@ -221,7 +220,6 @@ export async function auditView(root) {
       { key: 'ip', label: 'IP' },
     ],
   });
-  root.querySelector('.page-head')?.after(h('div', { style: { marginBottom: '1rem' } }, integrityCard()));
 }
 
 // ---------------------------------------------------------------- хаттар журналы (email outbox)

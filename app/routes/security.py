@@ -6,7 +6,7 @@ from typing import Literal
 from flask import Blueprint, g, jsonify, request
 from pydantic import Field
 
-from .. import antifraud, audit_chain
+from .. import antifraud
 from ..db import get_db, utcnow
 from ..errors import ApiError, not_found
 from ..monitoring import audit
@@ -61,7 +61,7 @@ def overview():
         "t.name_kk AS type_name, u.full_name AS citizen_name "
         "FROM incident_risk r JOIN incidents i ON i.id = r.incident_id JOIN incident_types t ON t.id = i.type_id "
         f"JOIN users u ON u.id = i.citizen_id WHERE r.level <> 'low' AND i.created_at >= ? {pending_sql}"
-        "ORDER BY r.verdict IS NOT NULL, r.score DESC, i.id DESC LIMIT 50", (_ago(72), *pending_args))
+        "ORDER BY r.verdict IS NOT NULL, r.score DESC, i.id DESC LIMIT 10", (_ago(72), *pending_args))
     for row in flagged:
         pub = antifraud.public(row)
         for k in ("ip_hash", "text_fp", "user_agent", "ip", "device", "client_tz", "location_source", "gps_accuracy",
@@ -212,42 +212,6 @@ def clear_simulation():
     audit("attack_simulation_cleared", "security", None, f"{len(rows)} өтініш")
     return jsonify({"closed": len(rows)})
 
-
-# ---------------------------------------------------------------- аудит журналының тұтастығы
-
-TAMPER_ORIGINAL = "Демо: оператор №10001 өтінішті «Қабылданбады» деп жапты"
-TAMPER_FORGED = "Демо: оператор №10001 өтінішті «Аяқталды» деп жапты"
-
-
-@bp.get("/security/audit-chain")
-@roles_required("admin")
-def audit_chain_verify():
-    result = audit_chain.verify(get_db())
-    result["demo_tampered"] = bool(get_db().scalar(
-        "SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'tamper_demo' AND details = ?", (TAMPER_FORGED,)))
-    return jsonify(result)
-
-
-@bp.post("/security/simulate/tamper")
-@roles_required("admin")
-def simulate_tamper():
-    """Демо: қаскүнем дерекқорға кіріп, журналдағы жазбаны «түзетті» деп модельдеу.
-
-    Нақты жазбалар өзгертілмейді — арнайы демо-жазба құрылып, кейін тікелей SQL-мен өзгертіледі
-    (қосымша кодын айналып өтетін шабуыл осылай көрінеді).
-    """
-    db = get_db()
-    log_id = audit("tamper_demo", "audit", None, details=TAMPER_ORIGINAL)
-    db.execute("UPDATE audit_logs SET details = ? WHERE id = ?", (TAMPER_FORGED, log_id))
-    return jsonify({"ok": True, "log_id": log_id})
-
-
-@bp.post("/security/simulate/tamper/restore")
-@roles_required("admin")
-def restore_tamper():
-    n = get_db().execute("UPDATE audit_logs SET details = ? WHERE action = 'tamper_demo' AND details = ?",
-                         (TAMPER_ORIGINAL, TAMPER_FORGED))
-    return jsonify({"ok": True, "restored": n})
 
 
 @bp.post("/security/repair")

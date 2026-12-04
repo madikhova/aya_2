@@ -1,7 +1,4 @@
-"""Аккаунтты бұзудан қорғау (бұғаттау, жаңа құрылғы, сессиялар) және аудит журналының хеш-тізбегі."""
-from app import audit_chain
-from app.db import Database
-
+"""Аккаунтты бұзудан қорғау: бұғаттау, жаңа құрылғы ескертуі, белсенді сессиялар."""
 from tests.conftest import PASSWORD, login
 
 CHROME_WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
@@ -86,55 +83,3 @@ def test_password_change_logs_out_other_devices(client, users):
     assert a.get("/api/auth/me").status_code == 200
     assert b.get("/api/auth/me").status_code == 401
 
-
-# ---------------------------------------------------------------- аудит журналының хеш-тізбегі
-
-
-def test_audit_chain_detects_tampering(app, client, users):
-    admin = login(client, "admin@test.kz")
-    login(client, "operator@test.kz")
-    ok = admin.get("/api/security/audit-chain").json
-    assert ok["ok"] and ok["checked"] >= 2 and ok["head"]["seq"] == ok["checked"]
-    assert client.get("/api/security/audit-chain", headers=login(client, "operator@test.kz").h).status_code == 403
-
-    db = Database(app.config["DATABASE_URL"])
-    first = db.one("SELECT log_id FROM audit_chain ORDER BY seq LIMIT 1")["log_id"]
-    db.execute("UPDATE audit_logs SET details = 'өзгертілді' WHERE id = ?", (first,))
-    res = admin.get("/api/security/audit-chain").json
-    assert not res["ok"] and res["problems"][0]["code"] == "log_modified" and res["problems"][0]["log_id"] == first
-
-    db.execute("UPDATE audit_logs SET details = '' WHERE id = ?", (first,))  # бастапқы мән
-    assert admin.get("/api/security/audit-chain").json["ok"]
-
-    second = db.one("SELECT log_id FROM audit_chain WHERE seq = 2")["log_id"]
-    db.execute("DELETE FROM audit_logs WHERE id = ?", (second,))
-    assert {p["code"] for p in admin.get("/api/security/audit-chain").json["problems"]} == {"log_deleted"}
-    db.execute("DELETE FROM audit_chain WHERE seq = 2")  # ізді жасыру әрекеті
-    assert "chain_broken" in {p["code"] for p in admin.get("/api/security/audit-chain").json["problems"]}
-
-    db.execute("INSERT INTO audit_logs (action, details, created_at) VALUES ('login_success', 'жалған', '2026-01-01T00:00:00Z')")
-    assert "unchained" in {p["code"] for p in admin.get("/api/security/audit-chain").json["problems"]}
-    db.close()
-
-
-def test_audit_chain_cannot_be_recomputed_without_secret(app, client, users):
-    login(client, "admin@test.kz")
-    db = Database(app.config["DATABASE_URL"])
-    row = db.one("SELECT c.seq, c.prev_hash, c.hash, a.* FROM audit_chain c JOIN audit_logs a ON a.id = c.log_id "
-                 "ORDER BY c.seq LIMIT 1")
-    with app.app_context():
-        assert audit_chain._digest(row["seq"], row["prev_hash"], row) == row["hash"]
-        app.config["SECRET_KEY"] = "басқа-кілт-0123456789abcdef"
-        assert audit_chain._digest(row["seq"], row["prev_hash"], row) != row["hash"]
-    db.close()
-
-
-def test_tamper_simulation_and_restore(client, users):
-    admin = login(client, "admin@test.kz")
-    r = admin.post("/api/security/simulate/tamper")
-    assert r.status_code == 200
-    res = admin.get("/api/security/audit-chain").json
-    assert not res["ok"] and res["demo_tampered"] and res["problems"][0]["log_id"] == r.json["log_id"]
-    assert admin.post("/api/security/simulate/tamper/restore").json["restored"] == 1
-    res = admin.get("/api/security/audit-chain").json
-    assert res["ok"] and not res["demo_tampered"]

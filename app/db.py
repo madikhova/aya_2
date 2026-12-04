@@ -154,13 +154,6 @@ CREATE TABLE IF NOT EXISTS known_devices (
     PRIMARY KEY (user_id, fingerprint)
 );
 
-CREATE TABLE IF NOT EXISTS audit_chain (
-    seq INTEGER PRIMARY KEY,
-    log_id INTEGER NOT NULL UNIQUE,
-    prev_hash TEXT NOT NULL,
-    hash TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS revoked_tokens (
     jti TEXT PRIMARY KEY,
     expires_at TEXT NOT NULL

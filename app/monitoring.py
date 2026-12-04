@@ -152,8 +152,7 @@ def init_request_tracing(app: Flask):
 
 def audit(action: str, entity: str | None = None, entity_id: int | None = None, details: str | None = None,
           user_id: int | None = None) -> int:
-    """Записывает действие пользователя в журнал аудита (audit_logs) и добавляет звено в хеш-цепочку."""
-    from .audit_chain import append
+    """Записывает действие пользователя в журнал аудита (таблица audit_logs)."""
     from .db import get_db, utcnow
     from .security import client_ip
 
@@ -163,8 +162,6 @@ def audit(action: str, entity: str | None = None, entity_id: int | None = None, 
         "action": action, "entity": entity, "entity_id": entity_id,
         "details": (details or "")[:500], "ip": client_ip(), "created_at": utcnow(),
     }
-    db = get_db()
-    row["id"] = db.insert("audit_logs", row)
-    append(db, row)
+    row["id"] = get_db().insert("audit_logs", row)
     metrics.inc(action)
     return row["id"]
