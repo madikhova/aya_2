@@ -136,6 +136,10 @@ flowchart LR
 **Security** job: Bandit — Python кодындағы қауіпті үлгілер (HIGH табылса, pipeline тоқтайды); pip-audit — `requirements.txt` тәуелділіктеріндегі белгілі CVE; Trivy — Docker образындағы ОЖ пакеттері мен кітапханалардың CRITICAL/HIGH осалдықтары. pip-audit пен Trivy нәтижесі job summary-ге жазылады. `.github/dependabot.yml` апта сайын pip, GitHub Actions және Docker тәуелділіктерін тексеріп, жаңарту PR-ын ашады.
 
 
+## Клиенттің нақты IP-і
+
+Render трафикті Cloudflare арқылы өткізеді, сондықтан `X-Forwarded-For` тізімінде клиенттен басқа Cloudflare мен Render прокси адрестері де болады. Render-де (`RENDER` айнымалысы бар) қосымша клиенттің IP-ін `CF-Connecting-IP` тақырыбынан алады — оны Cloudflare өзі жазады, клиент жалғандай алмайды. Басқа платформада `CLIENT_IP_HEADER` айнымалысымен өзгертуге болады (бос болса — `X-Forwarded-For`-дағы оң жақтағы ішкі емес адрес). Тексеру: әкімші → **Жүйе мониторингі** → «Клиент IP-ін анықтау».
+
 ## Telegram-ботты қосу
 
 1. Telegram-да **@BotFather** ботын ашып, `/newbot` командасын жіберіңіз.

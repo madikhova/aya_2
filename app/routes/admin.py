@@ -1,12 +1,12 @@
 """Админ-панель: пользователи, справочник типов происшествий, камеры, журнал аудита, состояние системы."""
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
 from ..db import get_db, utcnow
 from ..errors import ApiError, bad_request, not_found
 from ..listing import Where, like, paginate, parse_list_params
 from ..models import Camera, Incident, IncidentType
 from ..monitoring import audit, metrics
-from ..security import ROLES, hash_password, roles_required
+from ..security import ROLES, client_ip, hash_password, roles_required
 from ..validation import (CameraIn, CameraUpdateIn, IncidentTypeIn, IncidentTypeUpdateIn, UserCreateIn,
                           UserUpdateIn)
 from .auth import PUBLIC_USER_FIELDS, user_search_text
@@ -275,7 +275,12 @@ def system_status():
                                        "AND created_at >= ?", (_hours_ago(24),)),
     }
     return jsonify({"database": "postgresql" if db.is_pg else "sqlite", "counts": counts,
-                    "metrics": metrics.snapshot()})
+                    "metrics": metrics.snapshot(),
+                    # IP анықтау диагностикасы: әкімші прокси тақырыптарын көріп, client_ip дұрыс екенін тексере алады
+                    "network": {"client_ip": client_ip(), "remote_addr": request.remote_addr,
+                                "trusted_header": current_app.config.get("CLIENT_IP_HEADER") or None,
+                                "x_forwarded_for": request.headers.get("X-Forwarded-For"),
+                                "cf_connecting_ip": request.headers.get("CF-Connecting-IP")}})
 
 
 def _hours_ago(h: int) -> str:

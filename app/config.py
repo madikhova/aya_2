@@ -45,6 +45,9 @@ class Config:
 
     MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "10"))
     LOGIN_RATE_LIMIT = int(os.getenv("LOGIN_RATE_LIMIT", "10"))  # попыток в минуту с одного IP
+    # Render барлық трафикті Cloudflare арқылы өткізеді: Cloudflare клиенттің нақты IP-ін осы тақырыпқа жазады
+    # және клиент жіберген мәнді үстінен жазады. X-Forwarded-For-да Cloudflare/Render прокси адрестері де болады.
+    CLIENT_IP_HEADER = os.getenv("CLIENT_IP_HEADER", "CF-Connecting-IP" if os.getenv("RENDER") else "")
     LOCKOUT_THRESHOLD = int(os.getenv("LOCKOUT_THRESHOLD", "5"))  # қате құпиясөз → (email, IP) бұғаттау
     LOCKOUT_MINUTES = int(os.getenv("LOCKOUT_MINUTES", "15"))
     SEED_DEMO = _bool("SEED_DEMO", True)

@@ -172,3 +172,26 @@ def test_real_client_ip_behind_render_proxies(app):
         with app.test_request_context("/", headers={"X-Forwarded-For": header},
                                       environ_base={"REMOTE_ADDR": "10.9.9.9"}):
             assert client_ip() == expected
+
+
+def test_trusted_cloudflare_header_on_render(app):
+    """Render-де X-Forwarded-For-ға Cloudflare шетінің адресі де қосылады — CF-Connecting-IP сенімдірек."""
+    from app.security import client_ip
+    app.config["CLIENT_IP_HEADER"] = "CF-Connecting-IP"
+    hdrs = {"X-Forwarded-For": "5.6.7.8, 172.68.10.20, 10.27.241.3", "CF-Connecting-IP": "5.6.7.8"}
+    with app.test_request_context("/", headers=hdrs, environ_base={"REMOTE_ADDR": "10.9.9.9"}):
+        assert client_ip() == "5.6.7.8"
+    with app.test_request_context("/", headers={"X-Forwarded-For": "5.6.7.8, 10.27.241.3"},
+                                  environ_base={"REMOTE_ADDR": "10.9.9.9"}):
+        assert client_ip() == "5.6.7.8"  # тақырып жоқ болса — X-Forwarded-For
+
+
+def test_lockout_works_when_proxy_hop_changes(app, client, users):
+    """Әр сұрауда Cloudflare шеті әртүрлі болса да, бұғаттау клиенттің IP-і бойынша жұмыс істейді."""
+    app.config["CLIENT_IP_HEADER"] = "CF-Connecting-IP"
+    codes = []
+    for i in range(6):
+        r = client.post("/api/auth/login", json={"email": "citizen@test.kz", "password": "wrong"},
+                        headers={"CF-Connecting-IP": "5.6.7.8", "X-Forwarded-For": f"5.6.7.8, 172.68.10.{i}, 10.1.1.{i}"})
+        codes.append(r.status_code)
+    assert codes[-2:] == [423, 423]

@@ -292,7 +292,14 @@ export async function systemView(root) {
             h('dt', {}, 'Сәтсіз кірулер (24 сағ)'), h('dd', {}, h('a', { href: '#/admin/audit?action=login_failed' }, sys.counts.failed_logins_24h)))),
         h('div', { class: 'card' }, h('h3', {}, 'Бизнес-оқиғалар'),
           Object.keys(m.events).length ? h('dl', { class: 'kv' }, Object.entries(m.events).map(([k, v]) => [h('dt', {}, ACTION_LABEL[k] || k), h('dd', {}, v)]))
-            : h('p', { class: 'muted' }, 'Әзірге жоқ'))));
+            : h('p', { class: 'muted' }, 'Әзірге жоқ')),
+        sys.network ? h('div', { class: 'card' }, h('h3', {}, 'Клиент IP-ін анықтау'),
+          h('dl', { class: 'kv' },
+            h('dt', {}, 'Сіздің IP'), h('dd', { class: 'mono', 'data-no-i18n': '' }, sys.network.client_ip),
+            h('dt', {}, 'Сенімді тақырып'), h('dd', { class: 'mono', 'data-no-i18n': '' }, sys.network.trusted_header || '—'),
+            h('dt', {}, 'CF-Connecting-IP'), h('dd', { class: 'mono', 'data-no-i18n': '' }, sys.network.cf_connecting_ip || '—'),
+            h('dt', {}, 'X-Forwarded-For'), h('dd', { class: 'mono small', 'data-no-i18n': '' }, sys.network.x_forwarded_for || '—'),
+            h('dt', {}, 'Прокси (remote_addr)'), h('dd', { class: 'mono', 'data-no-i18n': '' }, sys.network.remote_addr || '—'))) : null));
   }
   clear(root, h('div', { class: 'page-head' }, h('h1', {}, 'Жүйе мониторингі'),
     h('button', { class: 'btn ghost', onclick: () => load().catch(showError) }, icon('refresh'), 'Жаңарту')), body);

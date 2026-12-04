@@ -568,6 +568,10 @@ IP бойынша орны | Местоположение по IP | Location by 
 ⚠️ Бұл өтініш шабуыл науқанының бөлігі болуы мүмкін → Киберқауіпсіздік орталығы | ⚠️ Заявка может быть частью атаки → Центр кибербезопасности | ⚠️ This report may be part of an attack campaign → Cybersecurity center
 Ықтимал кибершабуыл: жалған хабарламалар толқыны | Возможная кибератака: волна ложных сообщений | Possible cyberattack: wave of fake reports
 Аудит журналының тұтастығы | Целостность журнала аудита | Audit log integrity
+Клиент IP-ін анықтау | Определение IP клиента | Client IP detection
+Сіздің IP | Ваш IP | Your IP
+Сенімді тақырып | Доверенный заголовок | Trusted header
+Прокси (remote_addr) | Прокси (remote_addr) | Proxy (remote_addr)
 Әр жазба алдыңғы жазбаның хешімен байланысқан (HMAC-SHA256 тізбегі). Біреу дерекқорға кіріп жазбаны өзгертсе немесе өшірсе, тексеру нақты қай жазба екенін көрсетеді. | Каждая запись связана с хешем предыдущей (цепочка HMAC-SHA256). Если кто-то изменит или удалит запись прямо в базе данных, проверка покажет, какая именно запись затронута. | Each entry is linked to the hash of the previous one (an HMAC-SHA256 chain). If someone edits or deletes an entry directly in the database, the check shows exactly which entry.
 Тұтастықты тексеру | Проверить целостность | Verify integrity
 Бұрмалауды модельдеу | Смоделировать подделку | Simulate tampering

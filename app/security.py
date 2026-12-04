@@ -247,6 +247,9 @@ def client_ip() -> str:
     бірінші адресті аламыз: оны біздің прокси қосқан, клиент оны жалғандай алмайды
     (клиент тек тізімнің сол жағына жазба қоса алады).
     """
+    trusted = current_app.config.get("CLIENT_IP_HEADER")
+    if trusted and (value := request.headers.get(trusted, "").strip()) and not _is_internal(value):
+        return value
     forwarded = request.headers.get("X-Forwarded-For", "")
     for part in reversed([p.strip() for p in forwarded.split(",") if p.strip()]):
         if not _is_internal(part):
