@@ -1,5 +1,5 @@
 # ---- QAMQOR 2.0: production-образ ----
-FROM python:3.12-slim AS base
+FROM python:3.15-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
