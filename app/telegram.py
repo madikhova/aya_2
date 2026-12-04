@@ -51,13 +51,23 @@ def _api(token: str, method: str, payload: dict) -> dict:
         return json.loads(resp.read().decode())
 
 
-def _call(token: str, method: str, payload: dict) -> None:
+def _call(token: str, method: str, payload: dict) -> bool:
     try:
         res = _api(token, method, payload)
         if not res.get("ok"):
             log.warning("telegram %s failed: %s", method, res.get("description"))
+            return False
+        return True
     except Exception as exc:  # pragma: no cover — сыртқы желі
         log.warning("telegram %s error: %s", method, exc)
+        return False
+
+
+def token_hint(token: str) -> dict:
+    """Токенді ашпай, оның пішінін логқа жазу үшін (қате көшірілгенін табуға көмектеседі)."""
+    left, _, right = token.partition(":")
+    return {"length": len(token), "has_colon": ":" in token, "id_digits": left.isdigit(), "id_len": len(left),
+            "secret_len": len(right), "expected": "id 8-10 сан + «:» + 35 таңба"}
 
 
 def call(method: str, payload: dict) -> None:
@@ -111,9 +121,14 @@ def setup_webhook(app) -> None:
     url = app.config["PUBLIC_URL"].rstrip("/") + "/api/telegram/webhook"
 
     def run():
-        _call(token, "setWebhook", {"url": url, "secret_token": webhook_secret(app),
-                                    "allowed_updates": ["message"], "drop_pending_updates": True})
+        if not _call(token, "getMe", {}):
+            log.error("Telegram токені қате: Telegram оны танымады. Render → Environment → TELEGRAM_BOT_TOKEN "
+                      "мәнін BotFather берген соңғы токенмен ауыстырыңыз.", extra={"token_shape": token_hint(token)})
+            return
+        ok = _call(token, "setWebhook", {"url": url, "secret_token": webhook_secret(app),
+                                         "allowed_updates": ["message"], "drop_pending_updates": True})
         _call(token, "setMyCommands", {"commands": COMMANDS})
-        log.info("telegram webhook set", extra={"webhook": url})
+        if ok:
+            log.info("telegram webhook set", extra={"webhook": url})
 
     threading.Thread(target=run, daemon=True).start()

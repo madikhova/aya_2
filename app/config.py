@@ -12,6 +12,25 @@ def _bool(name: str, default: bool) -> bool:
     return val.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _clean(value: str) -> str:
+    """Көшіргенде ілесіп кететін бос орын, тырнақша, «\\» және көрінбейтін таңбаларды алып тастау."""
+    value = (value or "").replace("\u200b", "").replace("\ufeff", "")
+    return value.strip().strip("\"'`\\ ").strip()
+
+
+def _telegram_env() -> tuple[str, str]:
+    token = _clean(os.getenv("TELEGRAM_BOT_TOKEN", ""))
+    username = _clean(os.getenv("TELEGRAM_BOT_USERNAME", ""))
+    if ":" not in token and ":" in username:  # мәндер орнын ауыстырып жазылған
+        token, username = username, token
+    for prefix in ("https://t.me/", "http://t.me/", "t.me/", "@"):
+        if username.startswith(prefix):
+            username = username[len(prefix):]
+    if token.lower().startswith("bot") and ":" in token:
+        token = token[3:]
+    return token, username
+
+
 class Config:
     ENV = os.getenv("APP_ENV", "development")
     # В production SECRET_KEY обязателен (см. create_app)
@@ -31,8 +50,7 @@ class Config:
     EMERGENCY_PHONE = os.getenv("EMERGENCY_PHONE", "+77021472239")
     WHATSAPP_PHONE = os.getenv("WHATSAPP_PHONE", os.getenv("EMERGENCY_PHONE", "+77021472239"))
     # Telegram-бот: токен @BotFather береді; username — «t.me/<username>» сілтемесі үшін (@-сыз)
-    TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
-    TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@")
+    TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME = _telegram_env()
     # сайттың сыртқы адресі (Render оны RENDER_EXTERNAL_URL ретінде өзі береді) — webhook үшін
     PUBLIC_URL = os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL", "")
     TESTING = False

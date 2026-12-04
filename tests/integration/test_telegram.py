@@ -133,3 +133,20 @@ def test_https_button_and_escaping(app, sent):
 def test_setup_webhook_skipped_without_public_url(app, sent):
     tg.setup_webhook(app)  # TESTING режимінде ештеңе жібермейді
     assert not sent
+
+
+def test_env_cleanup(monkeypatch):
+    from app.config import _telegram_env
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", ' "bot123456789:AAbbCC\\ ')
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME", "https://t.me/qamqor_102_bot ")
+    assert _telegram_env() == ("123456789:AAbbCC", "qamqor_102_bot")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "@qamqor_102_bot")
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME", "123456789:AAbbCC")
+    assert _telegram_env() == ("123456789:AAbbCC", "qamqor_102_bot")
+
+
+def test_token_hint_hides_secret():
+    hint = tg.token_hint("123456789:SECRETSECRET")
+    assert hint["has_colon"] and hint["id_len"] == 9 and hint["secret_len"] == 12
+    assert "SECRET" not in str(hint)
