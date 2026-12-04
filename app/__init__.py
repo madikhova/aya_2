@@ -34,9 +34,9 @@ def create_app(config_object=Config, **overrides) -> Flask:
     app.after_request(apply_security_headers)
     app.teardown_appcontext(close_db)
 
-    from .routes import admin, auth, incidents, patrols, stats, telegram
+    from .routes import admin, auth, incidents, patrols, security, stats, telegram
 
-    for module in (auth, incidents, patrols, admin, stats, telegram):
+    for module in (auth, incidents, patrols, admin, stats, telegram, security):
         app.register_blueprint(module.bp)
 
     init_database(app)

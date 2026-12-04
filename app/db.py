@@ -157,6 +157,37 @@ CREATE TABLE IF NOT EXISTS email_outbox (
 );
 CREATE INDEX IF NOT EXISTS ix_outbox_created ON email_outbox(created_at);
 
+CREATE TABLE IF NOT EXISTS incident_risk (
+    incident_id INTEGER PRIMARY KEY REFERENCES incidents(id),
+    score INTEGER NOT NULL DEFAULT 0,
+    level TEXT NOT NULL DEFAULT 'low',
+    reasons TEXT,
+    ip_hash TEXT,
+    text_fp TEXT,
+    user_agent TEXT,
+    ip TEXT,
+    device TEXT,
+    client_tz TEXT,
+    location_source TEXT,
+    gps_accuracy REAL,
+    geo TEXT,
+    campaign TEXT,
+    verdict TEXT,
+    verdict_by INTEGER REFERENCES users(id),
+    verdict_at TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_risk_ip ON incident_risk(ip_hash);
+CREATE INDEX IF NOT EXISTS ix_risk_fp ON incident_risk(text_fp);
+CREATE INDEX IF NOT EXISTS ix_risk_campaign ON incident_risk(campaign);
+
+CREATE TABLE IF NOT EXISTS blocked_ips (
+    ip_hash TEXT PRIMARY KEY,
+    reason TEXT,
+    created_by INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS telegram_links (
     code_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id),

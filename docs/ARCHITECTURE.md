@@ -55,6 +55,7 @@ erDiagram
   users ||--o| user_mfa : "2FA кілті"
   users ||--o{ password_resets : "қалпына келтіру"
   users ||--o| user_telegram : "Telegram чаты"
+  incidents ||--o| incident_risk : "тәуекел бағасы"
 
   users {
     int id PK
@@ -180,6 +181,24 @@ erDiagram
     int user_id FK
     text expires_at
   }
+  incident_risk {
+    int incident_id PK
+    int score
+    text level
+    text reasons
+    text ip_hash
+    text text_fp
+    text ip
+    text device
+    text geo
+    text campaign
+    text verdict
+  }
+  blocked_ips {
+    text ip_hash PK
+    text reason
+    int created_by
+  }
   email_outbox {
     int id PK
     text to_email
@@ -241,6 +260,7 @@ stateDiagram-v2
 | Қауіпті файлдар | кеңейтімдердің ақ тізімі + мазмұн қолтаңбасын тексеру, дискіде кездейсоқ атау, көлем шегі, `nosniff`, суреттен басқа файлдар attachment ретінде беріледі |
 | CSV-инъекциялар | `= + - @` таңбаларынан басталатын ұяшықтар экрандалады |
 | Clickjacking және т.б. | `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `Referrer-Policy`, `Permissions-Policy`, HTTPS-те HSTS |
+| Жалған / үйлестірілген хабарламалар (патрульді алдау) | `app/antifraud.py`: әр азамат өтінішіне 0–100 тәуекел бағасы (бот User-Agent, шетелдік IP/хостинг — GeoIP, Қазақстаннан тыс уақыт белдеуі, жаңа аккаунт, телефонсыз, бұрынғы жалған хабарламалар, жиі жіберу, бұғатталған желі, сілтеме). Науқандар: бір IP-ден ≥3 аккаунт (`ip:`), әртүрлі аккаунттан бірдей мәтін — сөздер жиынының SHA-256 саусақ ізі (`text:`), 15 минутта бір түрдің кенеттен көбеюі (`surge:`). Өтініш **ешқашан жойылмайды** — оператор тексеріп шешім қабылдайды; «жалған» шешімі аудитке жазылады. IP тұзды хешпен салыстырылады, ал тергеу үшін ашық IP тек operator/admin-ге көрінеді |
 | Құпия деректер | тек орта айнымалыларынан; `SECRET_KEY` болмаса production іске қосылмайды; контейнер артықшылықсыз пайдаланушымен жұмыс істейді |
 
 ## Логтау және мониторинг

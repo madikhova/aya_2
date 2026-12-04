@@ -4,6 +4,7 @@ import { state, navigate, homeFor } from './store.js';
 import { h, clear, icon, initials, ROLE, STATUS, spinner, toast, showError, beep, notify } from './ui.js';
 import { startI18n, langSwitcher } from './i18n.js';
 import { loginView, registerView, forgotView, resetView } from './views/auth.js';
+import { securityView } from './views/security.js';
 import { citizenHome, reportView, myRequestsView } from './views/citizen.js';
 import { incidentView } from './views/incident.js';
 import { opsView, camerasView } from './views/operator.js';
@@ -35,20 +36,21 @@ const ROUTES = [
   ['/admin/audit', auditView, ['admin']],
   ['/admin/system', systemView, ['admin']],
   ['/admin/emails', emailsView, ['admin']],
+  ['/security', securityView, ['operator', 'admin']],
   ['/profile', profileView, ['citizen', 'operator', 'patrol', 'admin']],
 ];
 
 const NAV = {
   citizen: [['/home', 'home', 'Басты бет'], ['/report', 'plus', 'Хабарлау'], ['/requests', 'list', 'Өтініштер'], ['/profile', 'user', 'Профиль']],
-  operator: [['/ops', 'bell', 'Шақырулар'], ['/map', 'map', 'Карта'], ['/cameras', 'video', 'Бейнебақылау'], ['/stats', 'chart', 'Статистика'], ['/profile', 'user', 'Профиль']],
+  operator: [['/ops', 'bell', 'Шақырулар'], ['/map', 'map', 'Карта'], ['/cameras', 'video', 'Бейнебақылау'], ['/security', 'shield', 'Киберқауіпсіздік'], ['/stats', 'chart', 'Статистика'], ['/profile', 'user', 'Профиль']],
   patrol: [['/patrol', 'list', 'Тапсырмалар'], ['/map', 'map', 'Карта'], ['/cameras', 'video', 'Камералар'], ['/profile', 'user', 'Профиль']],
-  admin: [['/ops', 'bell', 'Шақырулар'], ['/map', 'map', 'Карта'], ['/stats', 'chart', 'Статистика'],
+  admin: [['/ops', 'bell', 'Шақырулар'], ['/map', 'map', 'Карта'], ['/security', 'shield', 'Киберқауіпсіздік'], ['/stats', 'chart', 'Статистика'],
     ['—', null, 'Басқару'], ['/admin/users', 'users', 'Пайдаланушылар'], ['/admin/patrols', 'car', 'Патрульдер'],
     ['/admin/types', 'tag', 'Оқиға түрлері'], ['/admin/cameras', 'video', 'Камералар'], ['/admin/audit', 'file', 'Аудит журналы'],
     ['/admin/system', 'activity', 'Жүйе мониторингі'], ['/admin/emails', 'mail', 'Хаттар журналы'], ['/profile', 'user', 'Профиль']],
 };
 // на мобильных в нижней панели помещается до 5 пунктов
-const MOBILE_NAV = { admin: ['/ops', '/map', '/stats', '/admin/users', '/admin/system'] };
+const MOBILE_NAV = { admin: ['/ops', '/map', '/security', '/stats', '/admin/system'], operator: ['/ops', '/map', '/security', '/stats', '/profile'] };
 
 const app = document.getElementById('app');
 let cleanup = null;

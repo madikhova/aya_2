@@ -156,6 +156,31 @@ curl -s "localhost:5000/api/incidents?q=абай&status=open&sort=priority&order
 
 Барлық `/admin/*` — тек `admin` рөлі.
 
+## Киберқауіпсіздік
+
+Өтініштер тізімі мен карточкасында `operator`/`admin` үшін қосымша `risk` өрісі қайтарылады (азамат пен патрульге берілмейді):
+
+```json
+"risk": {"score": 80, "level": "high", "level_label": "Күдікті",
+  "reasons": [{"code": "bot_client", "points": 25, "text": "..."}],
+  "campaign": "ip:3f9a...", "verdict": null,
+  "client": {"ip": "203.0.113.66", "device": "Скрипт / бот · —", "user_agent": "python-requests/2.31.0",
+             "timezone": "Europe/Amsterdam", "location_source": null, "gps_accuracy": null,
+             "geo": {"country": "Нидерланды", "country_code": "NL", "city": "Амстердам", "org": "DigitalOcean"}}}
+```
+
+Деңгейлер: `low` < 30, `medium` 30–59, `high` ≥ 60. `POST /incidents` денесіне міндетті емес `location_source` (`gps`/`map`), `gps_accuracy` (м), `client_tz` (IANA) өрістерін жіберуге болады.
+
+| Әдіс | Жол | Рөл | Сипаттама |
+|---|---|---|---|
+| GET | `/security/overview` | operator, admin | 24 сағаттағы санағыштар, бұғатталған желілер, сәтсіз кірулер, белсенді науқандар (`campaigns`), 72 сағаттағы күдікті өтініштер (`flagged`) |
+| POST | `/incidents/{id}/verdict` | operator, admin | `{verdict: "genuine"\|"false", note?}`. `false` — өтініш «Қабылданбады» болып жабылады, патруль босатылады, аудитке жазылады |
+| GET | `/security/blocked-ips` | admin | бұғатталған желілер (тек хеш) |
+| POST | `/security/blocked-ips` | admin | `{incident_id, reason?}` — сол өтініштің IP-ін бұғаттау |
+| DELETE | `/security/blocked-ips/{hash}` | admin | бұғаттауды алу |
+| POST | `/security/simulate` | admin | демо-шабуыл: 3 бот-аккаунттан 6 «банк терминалына шабуыл» өтініші (IP 203.0.113.66 — RFC 5737 құжаттама адресі) |
+| POST | `/security/simulate/clear` | admin | модельдеу деректерін өшіру |
+
 ## Статистика
 
 | Әдіс | Жол | Қатынау | Сипаттама |

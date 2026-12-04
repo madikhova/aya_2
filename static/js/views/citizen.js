@@ -98,7 +98,9 @@ export async function reportView(root, _params, query) {
       if (!data) return;
       const body = { type_id: Number(data.type_id), address: data.address, description: data.description };
       if (data.district) body.district = data.district;
-      if (coords.lat !== null) Object.assign(body, coords);
+      if (coords.lat !== null) Object.assign(body, coords, { location_source: locSource });
+      if (locSource === 'gps' && gpsAccuracy != null) body.gps_accuracy = Math.round(gpsAccuracy);
+      try { body.client_tz = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { /* ескі браузер */ }
       submit.disabled = true;
       submit.lastChild.textContent = 'Жіберілуде...';
       try {
@@ -133,6 +135,8 @@ export async function reportView(root, _params, query) {
 
   const map = makeMap(mapEl, { center: ALMATY, zoom: 12 });
   let marker = null;
+  let locSource = 'map';
+  let gpsAccuracy = null;
   function setPoint(lat, lng) {
     coords.lat = Math.round(lat * 1e6) / 1e6;
     coords.lng = Math.round(lng * 1e6) / 1e6;
@@ -142,10 +146,10 @@ export async function reportView(root, _params, query) {
     else marker = L.marker([lat, lng], { icon: pinIcon('pin', '#e5484d') }).addTo(map);
     map.setView([lat, lng], Math.max(map.getZoom(), 15));
   }
-  if (map) map.on('click', (e) => setPoint(e.latlng.lat, e.latlng.lng));
+  if (map) map.on('click', (e) => { locSource = 'map'; gpsAccuracy = null; setPoint(e.latlng.lat, e.latlng.lng); });
   function locate() {
     if (!navigator.geolocation) return toast('Геолокация қолжетімсіз', 'error');
-    navigator.geolocation.getCurrentPosition((p) => setPoint(p.coords.latitude, p.coords.longitude),
+    navigator.geolocation.getCurrentPosition((p) => { locSource = 'gps'; gpsAccuracy = p.coords.accuracy; setPoint(p.coords.latitude, p.coords.longitude); },
       () => toast('Орынды анықтау мүмкін болмады', 'error'), { enableHighAccuracy: true, timeout: 10000 });
   }
   return () => map && map.remove();

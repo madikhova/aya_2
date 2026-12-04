@@ -1,4 +1,5 @@
 // Панель оператора 102: шақырулар тізімі (іздеу, сүзгі, сұрыптау, беттеу) және бейнебақылау.
+import { riskBadge, campaignBanner } from './security.js';
 import { get, patch } from '../api.js';
 import { state, navigate, getTypes, getDistricts, hashQuery, setHashQuery } from '../store.js';
 import {
@@ -24,9 +25,10 @@ export async function opsView(root) {
   const tableEl = h('div');
   const pagerEl = h('div');
   const updated = h('span', { class: 'muted small' });
+  const banner = campaignBanner();
 
   const columns = [
-    { key: 'number', label: '№', sortable: true, render: (r) => h('b', {}, `#${r.number}`) },
+    { key: 'number', label: '№', sortable: true, render: (r) => h('div', { class: 'stack-xs' }, h('b', {}, `#${r.number}`), riskBadge(r.risk)) },
     { key: 'created_at', label: 'Уақыты', sortable: true, render: (r) => h('span', { title: fmtDate(r.created_at) }, isToday(r.created_at) ? fmtTime(r.created_at) : fmtDate(r.created_at)) },
     { key: 'type', label: 'Оқиға түрі', sortable: true, render: (r) => h('span', { class: 'row', style: { flexWrap: 'nowrap' } }, typeIcon(r.type_icon, 30), r.type_name) },
     { key: 'address', label: 'Мекенжай', render: (r) => r.address },
@@ -72,6 +74,7 @@ export async function opsView(root) {
       pagination(res.meta, (n) => { p.page = n; load(); }),
       select([['10', '10 / бет'], ['20', '20 / бет'], ['50', '50 / бет']], String(p.per_page), (v) => { p.per_page = Number(v); p.page = 1; load(); }, 'Бет өлшемі')));
     updated.textContent = `Жаңартылды: ${fmtTime(new Date().toISOString())}`;
+    banner.refresh();
   }
 
   const reset = () => { history.replaceState(null, '', '#/ops'); navigate('/ops'); };
@@ -82,6 +85,7 @@ export async function opsView(root) {
       h('div', { class: 'row' },
         h('a', { class: 'btn ghost', href: '#/map' }, icon('map'), 'Карта'),
         h('button', { class: 'btn ghost', onclick: () => load().catch(showError) }, icon('refresh'), 'Жаңарту'))),
+    banner,
     h('div', { class: 'card' },
       tabsEl,
       h('div', { class: 'toolbar' },

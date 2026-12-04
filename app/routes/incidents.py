@@ -8,10 +8,11 @@ from flask import Blueprint, current_app, g, jsonify, request, send_from_directo
 from ..db import get_db, utcnow
 from ..errors import ApiError, bad_request, not_found
 from ..listing import Where, like, paginate, parse_list_params
+from .. import antifraud
 from .. import telegram as tg
 from ..mailer import send_email
 from ..monitoring import audit
-from ..security import login_required, roles_required
+from ..security import client_ip, login_required, roles_required
 from ..tracking import apply_movement
 from ..validation import (OPEN_STATUSES, PRIORITIES, STATUSES, AssignIn, IncidentCreateIn, MessageIn,
                           PriorityIn, RateIn, StatusIn)
@@ -246,7 +247,12 @@ def list_incidents():
                 raise bad_request(f"{key} форматы YYYY-MM-DD болуы керек")
             where.add(f"i.created_at {op} ?", val + suffix)
 
-    return jsonify(paginate(get_db(), INCIDENT_SELECT, INCIDENT_FROM, where, lp))
+    result = paginate(get_db(), INCIDENT_SELECT, INCIDENT_FROM, where, lp)
+    if g.user["role"] in ("operator", "admin"):
+        risks = antifraud.risk_for([i["id"] for i in result["items"]])
+        for item in result["items"]:
+            item["risk"] = risks.get(item["id"])
+    return jsonify(result)
 
 
 @bp.get("/incidents/counts")
@@ -268,6 +274,8 @@ def incident_counts():
 def get_incident(incident_id):
     inc = load_incident(incident_id)
     db = get_db()
+    if g.user["role"] in ("operator", "admin"):
+        inc["risk"] = antifraud.risk_for([incident_id]).get(incident_id)
     inc["events"] = db.query(
         "SELECT e.id, e.status, e.note, e.created_at, u.full_name AS actor_name, u.role AS actor_role "
         "FROM incident_events e LEFT JOIN users u ON u.id = e.actor_id WHERE e.incident_id = ? ORDER BY e.id",
@@ -306,8 +314,15 @@ def create_incident():
     db.execute("UPDATE incidents SET search_text = ? WHERE id = ?", (incident_search_text(db, iid), iid))
     add_event(iid, "new", "Өтініш қабылданды")
     audit("incident_created", "incident", iid, itype["code"])
+    risk = antifraud.assess(iid, client_ip(), request.headers.get("User-Agent", ""),
+                            {"client_tz": data.client_tz, "location_source": data.location_source,
+                             "gps_accuracy": data.gps_accuracy})
+    if risk["level"] != "low":
+        audit("incident_flagged", "incident", iid, f"{risk['level']}:{risk['score']}")
     try:
-        tg.notify_role("operator", f"🆕 <b>Жаңа шақыру №{iid + NUMBER_OFFSET}</b>\n{tg.esc(itype['name_kk'])}\n"
+        warn = {"high": "⚠️ <b>КҮДІКТІ</b> — патруль жібермес бұрын тексеріңіз\n",
+                "medium": "🔎 Тексеру ұсынылады\n"}.get(risk["level"], "")
+        tg.notify_role("operator", f"🆕 <b>Жаңа шақыру №{iid + NUMBER_OFFSET}</b>\n{warn}{tg.esc(itype['name_kk'])}\n"
                                    f"📍 {tg.esc(data.address)}",
                        f"{request.host_url.rstrip('/')}/#/incidents/{iid}")
     except Exception:  # pragma: no cover

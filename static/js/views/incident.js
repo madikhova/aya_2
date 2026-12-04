@@ -1,4 +1,5 @@
 // Карточка обращения: единый экран для всех ролей, набор действий зависит от роли.
+import { riskCard } from './security.js';
 import { get, post, patch, upload } from '../api.js';
 import { state, navigate, getConfig, telLink, waLink, waLinkTo, incidentShareText } from '../store.js';
 import { openCamera } from './cctv.js';
@@ -285,6 +286,7 @@ export async function incidentView(root, { id }) {
           h('div', {}, h('h1', {}, `Өтініш №${inc.number}`), h('div', { class: 'muted small' }, `${inc.type_name} · ${fmtDate(inc.created_at)}`)))),
       h('div', { class: 'row' }, badge(inc.status), prioBadge(inc.priority)));
     clear(left,
+      riskCard(inc, reload),
       h('div', { class: 'card' }, h('h3', {}, 'Өтініш мәртебесі'), timeline(inc)),
       actionsCard(inc, reload),
       infoCard(inc, state.user.role),

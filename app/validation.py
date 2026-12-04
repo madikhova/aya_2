@@ -146,6 +146,10 @@ class IncidentCreateIn(Clean):
     lat: Optional[float] = Field(default=None, ge=-90, le=90)
     lng: Optional[float] = Field(default=None, ge=-180, le=180)
     description: str = Field(min_length=5, max_length=2000)
+    # құрылғы туралы қосымша мәлімет (киберқауіпсіздік тексерісі үшін, міндетті емес)
+    location_source: Optional[Literal["gps", "map"]] = None
+    gps_accuracy: Optional[float] = Field(default=None, ge=0, le=100000)
+    client_tz: Optional[str] = Field(default=None, max_length=64, pattern=r"^[A-Za-z_]+(/[A-Za-z0-9_+\-]+){0,2}$")
 
     @field_validator("district")
     @classmethod

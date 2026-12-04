@@ -53,6 +53,8 @@ class Config:
     TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME = _telegram_env()
     # сайттың сыртқы адресі (Render оны RENDER_EXTERNAL_URL ретінде өзі береді) — webhook үшін
     PUBLIC_URL = os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL", "")
+    # IP бойынша шамамен орынды анықтау (ipwho.is, тегін, кілтсіз). Өшіру: GEOIP_ENABLED=false
+    GEOIP_ENABLED = os.getenv("GEOIP_ENABLED", "true").lower() in {"1", "true", "yes", "on"}
     TESTING = False
 
 
@@ -63,3 +65,4 @@ class TestConfig(Config):
     SEED_DEMO = False
     COOKIE_SECURE = False
     LOGIN_RATE_LIMIT = 1000
+    GEOIP_ENABLED = False
