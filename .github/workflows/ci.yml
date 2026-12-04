@@ -38,7 +38,7 @@ jobs:
         with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
       - run: pip install -r requirements.txt pytest pytest-cov
       - run: pytest --cov=app --cov-report=term-missing --cov-report=xml --junitxml=junit.xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-reports
@@ -91,7 +91,7 @@ jobs:
         run: |
           echo "## Trivy (CRITICAL/HIGH, түзетуі бар)" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"; head -c 60000 trivy-report.txt >> "$GITHUB_STEP_SUMMARY" || true; echo '```' >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: security-reports
@@ -138,7 +138,7 @@ jobs:
           docker run --rm -i --network host -v "$PWD":/out -e BASE_URL=http://localhost:8000 -e PROFILE=load \
             grafana/k6 run --summary-export=/out/k6-summary.json - < loadtest/k6.js
         continue-on-error: true   # нәтиже артефактқа сақталады; табалдырықтан асса да pipeline құламайды
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: load-test
