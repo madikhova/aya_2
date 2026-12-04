@@ -185,13 +185,14 @@ curl -s "localhost:5000/api/incidents?q=абай&status=open&sort=priority&order
 
 | Әдіс | Жол | Рөл | Сипаттама |
 |---|---|---|---|
-| GET | `/security/overview` | operator, admin | 24 сағаттағы санағыштар (оның ішінде `locked_accounts`, `new_device_logins`, `recent_account_events`), бұғатталған желілер, сәтсіз кірулер, белсенді науқандар (`campaigns`), 72 сағаттағы күдікті өтініштер (`flagged`) |
+| GET | `/security/overview` | operator, admin | 24 сағаттағы санағыштар (оның ішінде `locked_accounts`, `new_device_logins`, `recent_account_events`), бұғатталған желілер, сәтсіз кірулер, белсенді науқандар (`campaigns`), 72 сағаттағы күдікті өтініштер (`flagged`; әдепкі — тек тексеруді күтетіндер, `?show=all` — барлығы) |
 | POST | `/incidents/{id}/verdict` | operator, admin | `{verdict: "genuine"\|"false", note?}`. `false` — өтініш «Қабылданбады» болып жабылады, патруль босатылады, аудитке жазылады |
 | GET | `/security/blocked-ips` | admin | бұғатталған желілер (тек хеш) |
 | POST | `/security/blocked-ips` | admin | `{incident_id, reason?}` — сол өтініштің IP-ін бұғаттау |
 | DELETE | `/security/blocked-ips/{hash}` | admin | бұғаттауды алу |
 | POST | `/security/simulate` | admin | демо-шабуыл: 3 бот-аккаунттан 6 «банк терминалына шабуыл» өтініші (IP 203.0.113.66 — RFC 5737 құжаттама адресі) |
 | POST | `/security/simulate/clear` | admin | модельдеу деректерін өшіру |
+| POST | `/security/repair` | admin | IP орнына прокси/Cloudflare немесе ішкі адрес жазылып қалған өтініштердің бағасын түзету → `{fixed}` (іске қосылғанда автоматты түрде де орындалады) |
 | GET | `/security/audit-chain` | admin | аудит журналының хеш-тізбегін тексеру: `{ok, checked, legacy, problems: [{seq, log_id, code, text}], head, demo_tampered}`; `code`: `log_modified`, `log_deleted`, `chain_broken`, `unchained` |
 | POST | `/security/simulate/tamper` | admin | демо: арнайы журнал жазбасын құрып, оны тікелей SQL-мен өзгерту |
 | POST | `/security/simulate/tamper/restore` | admin | демо-жазбаны бастапқы күйіне қайтару |

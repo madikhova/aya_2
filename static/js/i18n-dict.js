@@ -568,6 +568,11 @@ IP бойынша орны | Местоположение по IP | Location by 
 ⚠️ Бұл өтініш шабуыл науқанының бөлігі болуы мүмкін → Киберқауіпсіздік орталығы | ⚠️ Заявка может быть частью атаки → Центр кибербезопасности | ⚠️ This report may be part of an attack campaign → Cybersecurity center
 Ықтимал кибершабуыл: жалған хабарламалар толқыны | Возможная кибератака: волна ложных сообщений | Possible cyberattack: wave of fake reports
 Аудит журналының тұтастығы | Целостность журнала аудита | Audit log integrity
+Тексеруді күтетіндер | Ожидают проверки | Awaiting review
+Ескі бағаларды түзету | Исправить старые оценки | Fix old scores
+Клиент IP-і дұрыс анықталмаған кезде (прокси/Cloudflare адресі жазылған) берілген өтініштердің бағасын түзету: IP-ге негізделген белгілер алынып тасталады. | Исправить оценки заявок, поданных, когда IP клиента определялся неверно (записан адрес прокси/Cloudflare): признаки на основе IP удаляются. | Fix scores of reports submitted while the client IP was detected incorrectly (a proxy/Cloudflare address was stored): IP-based signals are removed.
+Осы желіден (IP) тағы 1 аккаунт өтініш жіберген | С этой сети (IP) заявку отправил ещё 1 аккаунт | 1 other account sent a report from this network (IP)
+Тағы 1 аккаунттан дәл осындай мәтін келген | Такой же текст пришёл ещё с 1 аккаунта | The same text came from 1 other account
 Клиент IP-ін анықтау | Определение IP клиента | Client IP detection
 Сіздің IP | Ваш IP | Your IP
 Сенімді тақырып | Доверенный заголовок | Trusted header
@@ -645,6 +650,7 @@ for (const line of RAW.split('\n')) {
 // Айнымалысы бар мәтіндер: [үлгі, орысша(m, tr), ағылшынша(m, tr)]; tr — ішкі бөлікті аудару.
 const same = (m) => m[0];
 export const PATTERNS = [
+  [/^(\d+) өтініштің бағасы түзетілді$/, (m) => `Исправлено оценок: ${m[1]}`, (m) => `${m[1]} report score(s) fixed`],
   [/^(\d+) қате әрекет$/, (m) => `${m[1]} неудачных попыток`, (m) => `${m[1]} failed attempts`],
   [/^(\d+) жазба тексерілді$/, (m) => `Проверено записей: ${m[1]}`, (m) => `${m[1]} entries checked`],
   [/^Тізбек енгізілгенге дейінгі (\d+) ескі жазба қорғалмаған \(тексерілмейді\)\.$/, (m) => `${m[1]} старых записей до внедрения цепочки не защищены (не проверяются).`, (m) => `${m[1]} entries created before the chain was introduced are not protected (not checked).`],

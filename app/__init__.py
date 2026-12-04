@@ -40,6 +40,14 @@ def create_app(config_object=Config, **overrides) -> Flask:
         app.register_blueprint(module.bp)
 
     init_database(app)
+    with app.app_context():  # IP қате анықталған кездегі (прокси адресі) ескі бағаларды түзету
+        try:
+            from .antifraud import repair_proxy_records
+
+            if n := repair_proxy_records():
+                logging.getLogger("qamqor").info("risk_records_repaired", extra={"count": n})
+        except Exception:  # pragma: no cover - іске қосуды тоқтатпау керек
+            logging.getLogger("qamqor").exception("risk repair failed")
     register_cli(app)
 
     from .telegram import setup_webhook

@@ -1,4 +1,6 @@
 """Киберқауіпсіздік: жалған хабарламаларды анықтау, науқандар, тексеру, IP бұғаттау, құрылғы мен GeoIP."""
+import json
+
 from app import antifraud
 
 from tests.conftest import login, make_user, new_incident
@@ -203,3 +205,42 @@ def test_neighbour_timezone_with_kz_offset_is_not_foreign():
         assert antifraud.is_kz_timezone(tz), tz
     for tz in ("Europe/Amsterdam", "America/New_York", "Жоқ/Белдеу"):
         assert not antifraud.is_kz_timezone(tz), tz
+
+
+def test_family_sharing_one_wifi_is_not_suspicious(as_, db):
+    """Екі адам бір үйдің Wi-Fi-ынан (бір IP) өтініш берсе — қалыпты; күдікті тек 3+ аккаунт."""
+    db.execute("UPDATE users SET created_at = '2025-01-01T00:00:00Z', phone = '+77010000000' WHERE role = 'citizen'")
+    a = _report(as_("citizen"), "Көрші пәтерде айқай-шу, ұрыс болып жатыр", ip="95.56.1.1", client_tz="Asia/Almaty")
+    b = _report(as_("citizen2"), "Подъезд алдында машина апатқа ұшырады", ip="95.56.1.1", client_tz="Asia/Tashkent")
+    op = as_("operator")
+    for inc in (a, b):
+        risk = op.get(f"/api/incidents/{inc['id']}").json["risk"]
+        assert risk["level"] == "low" and risk["campaign"] is None, risk
+
+
+def test_repair_records_with_proxy_ip(app, as_, db):
+    """Түзетуге дейін IP орнына Cloudflare/ішкі адрес жазылған өтініштер қайта бағаланады."""
+    inc = _report(as_("citizen"), ip="10.27.241.3")
+    reasons = [{"code": "shared_ip", "points": 30, "text": "x"}, {"code": "foreign_ip", "points": 20, "text": "x"},
+               {"code": "foreign_tz", "points": 10, "text": "x"}, {"code": "no_phone", "points": 5, "text": "x"}]
+    db.execute("UPDATE incident_risk SET ip = '172.71.146.177', client_tz = 'Asia/Tashkent', reasons = ?, score = 65, "
+               "level = 'high', campaign = 'ip:abc', geo = ? WHERE incident_id = ?",
+               (json.dumps(reasons), json.dumps({"country_code": "US", "org": "Cloudflare, Inc."}), inc["id"]))
+    r = as_("admin").post("/api/security/repair")
+    assert r.status_code == 200 and r.json["fixed"] == 1
+    row = db.one("SELECT score, level, campaign, ip_hash, geo, reasons FROM incident_risk WHERE incident_id = ?", (inc["id"],))
+    assert row["score"] == 5 and row["level"] == "low" and row["campaign"] is None and row["geo"] is None
+    assert row["ip_hash"] == f"proxy-{inc['id']}" and [x["code"] for x in json.loads(row["reasons"])] == ["no_phone"]
+    assert antifraud.is_proxy_ip("172.71.146.177") and antifraud.is_proxy_ip("10.0.0.1")
+    assert not antifraud.is_proxy_ip("95.56.1.1")
+
+
+def test_overview_lists_only_pending_by_default(as_, db):
+    sim = as_("admin").post("/api/security/simulate").json
+    admin = as_("admin")
+    first = sim["created"][0]["id"]
+    admin.post(f"/api/incidents/{first}/verdict", json={"verdict": "false"})
+    pending = admin.get("/api/security/overview").json["flagged"]
+    everything = admin.get("/api/security/overview?show=all").json["flagged"]
+    assert first not in {f["id"] for f in pending} and first in {f["id"] for f in everything}
+    assert len(everything) == len(pending) + 1

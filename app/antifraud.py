@@ -144,7 +144,9 @@ def apply_geo(incident_id: int, geo: dict | None) -> None:
     if not row:
         return
     reasons = json.loads(row["reasons"] or "[]")
-    if geo.get("country_code") and geo["country_code"] != "KZ":
+    if _is_proxy_org(geo):
+        pass  # CDN/прокси адресі — клиенттің орнын білдірмейді, баға көтерілмейді
+    elif geo.get("country_code") and geo["country_code"] != "KZ":
         reasons.append({"code": "foreign_ip", "points": 20,
                         "text": f"Өтініш шетелдік желіден келді: {geo.get('country') or geo['country_code']}"})
     elif geo.get("lat") is not None and row["lat"] is not None:
@@ -156,6 +158,27 @@ def apply_geo(incident_id: int, geo: dict | None) -> None:
     db.execute("UPDATE incident_risk SET geo = ?, reasons = ?, score = ?, level = ? WHERE incident_id = ?",
                (json.dumps(geo, ensure_ascii=False), json.dumps(reasons, ensure_ascii=False), score, level_of(score),
                 incident_id))
+
+
+# Cloudflare IPv4 желілері (https://www.cloudflare.com/ips-v4). Render трафигі Cloudflare арқылы өтеді:
+# IP дұрыс анықталмаса, клиенттің орнына Cloudflare шетінің адресі жазылып қалады.
+CDN_NETS = [ipaddress.ip_network(n) for n in (
+    "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
+    "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+    "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22")]
+
+
+def _is_proxy_org(geo: dict | None) -> bool:
+    return bool(geo) and "cloudflare" in (geo.get("org") or "").lower()
+
+
+def is_proxy_ip(ip: str | None) -> bool:
+    """Клиенттің емес, прокси/CDN немесе ішкі желінің адресі ме."""
+    try:
+        addr = ipaddress.ip_address(ip or "")
+    except ValueError:
+        return True
+    return addr.is_private or any(addr in net for net in CDN_NETS)
 
 
 def schedule_geo(incident_id: int, ip: str) -> None:
@@ -226,18 +249,24 @@ def assess(incident_id: int, ip: str, user_agent: str = "", client: dict | None 
         same_ip = db.one("SELECT COUNT(*) AS n, COUNT(DISTINCT i.citizen_id) AS users FROM incident_risk r "
                          "JOIN incidents i ON i.id = r.incident_id WHERE r.ip_hash = ? AND r.incident_id <> ? "
                          "AND i.created_at >= ? AND i.citizen_id <> ?", (iph, incident_id, _ago(30), user["id"]))
-        if same_ip["users"] >= 1:
+        # Бір отбасы, кеңсе немесе мобильді оператордың ортақ IP-і — қалыпты жағдай; күдікті тек 3+ аккаунт
+        if same_ip["users"] >= CAMPAIGN_MIN - 1:
             add(30, "shared_ip", f"Бір желіден (IP) тағы {same_ip['users']} аккаунт {same_ip['n']} өтініш жіберген")
             campaign = f"ip:{iph[:8]}"
+        elif same_ip["users"] == 1:
+            add(5, "shared_ip_one", "Осы желіден (IP) тағы 1 аккаунт өтініш жіберген")
 
         if fp:
             same_text = db.scalar("SELECT COUNT(DISTINCT i.citizen_id) AS c FROM incident_risk r "
                                   "JOIN incidents i ON i.id = r.incident_id WHERE r.text_fp = ? AND r.incident_id <> ? "
                                   "AND i.created_at >= ? AND i.citizen_id <> ?",
                                   (fp, incident_id, _ago(CAMPAIGN_WINDOW_MIN), user["id"]))
-            if same_text >= 1:
+            # Бір оқиғаны екі адам бірдей сөзбен жазуы мүмкін — науқан тек 3+ аккаунттан
+            if same_text >= CAMPAIGN_MIN - 1:
                 add(30, "same_text", f"Тағы {same_text} аккаунттан дәл осындай мәтін келген")
                 campaign = campaign or f"text:{fp[:8]}"
+            elif same_text == 1:
+                add(10, "same_text_one", "Тағы 1 аккаунттан дәл осындай мәтін келген")
 
         burst = db.one("SELECT COUNT(*) AS n, SUM(CASE WHEN u.created_at >= ? THEN 1 ELSE 0 END) AS fresh "
                        "FROM incidents i JOIN users u ON u.id = i.citizen_id "
@@ -331,3 +360,38 @@ def active_campaigns(hours: int = 24) -> list[dict]:
             "ip": "Бір желіден бірнеше аккаунт", "text": "Әртүрлі аккаунттардан бірдей мәтін",
             "surge": "Бір түрдегі шақырулардың кенеттен көбеюі"}.get(kind, kind), "incidents": incidents})
     return out
+
+
+IP_REASON_CODES = {"shared_ip", "shared_ip_one", "foreign_ip", "far_ip", "blocked_ip"}
+
+
+def repair_proxy_records(hours: int = 24 * 7) -> int:
+    """IP қате анықталған (Cloudflare/ішкі адрес) өтініштердің бағасын түзету.
+
+    Мұндай жазбаларда IP-ге негізделген белгілер (ортақ желі, шетелдік IP, бұғатталған желі) мағынасыз —
+    олар алынып тасталады, IP «белгісіз» деп белгіленеді (басқа өтініштермен салыстырылмайды),
+    уақыт белдеуі жаңа ереже бойынша қайта тексеріледі. Оператор шешім қабылдаған жазбалар өзгермейді.
+    """
+    db = get_db()
+    rows = db.query("SELECT r.incident_id, r.reasons, r.ip, r.geo, r.client_tz, r.campaign FROM incident_risk r "
+                    "JOIN incidents i ON i.id = r.incident_id WHERE r.verdict IS NULL AND i.created_at >= ?",
+                    (_ago(hours * 60),))
+    fixed = 0
+    for r in rows:
+        geo = json.loads(r["geo"]) if r["geo"] else None
+        reasons = json.loads(r["reasons"] or "[]")
+        proxy = is_proxy_ip(r["ip"]) or _is_proxy_org(geo)
+        keep = [x for x in reasons if not (proxy and x["code"] in IP_REASON_CODES)
+                and not (x["code"] == "foreign_tz" and r["client_tz"] and is_kz_timezone(r["client_tz"]))]
+        if keep == reasons and not proxy:
+            continue
+        score = min(100, sum(x["points"] for x in keep))
+        campaign = None if proxy and (r["campaign"] or "").startswith("ip:") else r["campaign"]
+        changes = [json.dumps(keep, ensure_ascii=False), score, level_of(score), campaign]
+        sql = "UPDATE incident_risk SET reasons = ?, score = ?, level = ?, campaign = ?"
+        if proxy:
+            sql += ", ip_hash = ?, geo = NULL"
+            changes.append(f"proxy-{r['incident_id']}")
+        db.execute(sql + " WHERE incident_id = ?", (*changes, r["incident_id"]))
+        fixed += 1
+    return fixed

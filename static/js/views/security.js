@@ -118,9 +118,10 @@ export function campaignBanner() {
 export async function securityView(root) {
   const isAdmin = state.user.role === 'admin';
   const body = h('div', { class: 'stack' });
+  let showAll = false;
 
   async function load() {
-    const ov = await get('/security/overview');
+    const ov = await get('/security/overview', showAll ? { show: 'all' } : {});
     const s = ov.stats;
     const kpi = (ic, color, value, label) => h('div', { class: 'kpi' },
       h('span', { class: 'k-icon', style: { background: `${color}26`, color } }, icon(ic)),
@@ -156,7 +157,11 @@ export async function securityView(root) {
             `№${i.number} · ${i.district || '—'}`))))) : empty('Белсенді шабуыл анықталған жоқ', 'shield')),
 
       h('div', { class: 'card stack' },
-        h('h3', { style: { margin: 0 } }, icon('alert'), ' Күдікті өтініштер (72 сағ)'),
+        h('div', { class: 'row between' },
+          h('h3', { style: { margin: 0 } }, icon('alert'), ' Күдікті өтініштер (72 сағ)'),
+          h('div', { class: 'row' },
+            h('button', { class: `btn sm ${showAll ? 'ghost' : 'primary'}`, onclick: () => { showAll = false; load(); } }, 'Тексеруді күтетіндер'),
+            h('button', { class: `btn sm ${showAll ? 'primary' : 'ghost'}`, onclick: () => { showAll = true; load(); } }, 'Барлығы'))),
         ov.flagged.length ? h('table', { class: 'data compact' },
           h('thead', {}, h('tr', {}, ['№', 'Уақыты', 'Түрі / мекенжай', 'Баға', 'Себептер', 'Құрылғы / желі', 'Мәртебе'].map((t) => h('th', {}, t)))),
           h('tbody', {}, ov.flagged.map((f) => h('tr', { class: 'clickable', onclick: () => navigate(`/incidents/${f.id}`) },
@@ -191,7 +196,12 @@ export async function securityView(root) {
             h('td', {}, h('button', { class: 'btn sm ghost', onclick: async () => {
               try { await del(`/security/blocked-ips/${b.ip_hash}`); toast('Бұғат алынды', 'success'); load(); } catch (e) { showError(e); }
             } }, 'Алу'))))))
-            : h('p', { class: 'small muted' }, 'Бұғатталған желі жоқ.'))) : null);
+            : h('p', { class: 'small muted' }, 'Бұғатталған желі жоқ.'),
+          h('hr'),
+          h('p', { class: 'muted small' }, 'Клиент IP-і дұрыс анықталмаған кезде (прокси/Cloudflare адресі жазылған) берілген өтініштердің бағасын түзету: IP-ге негізделген белгілер алынып тасталады.'),
+          h('div', {}, h('button', { class: 'btn ghost sm', onclick: async () => {
+            try { const r = await post('/security/repair'); toast(`${r.fixed} өтініштің бағасы түзетілді`, 'success'); load(); } catch (e) { showError(e); }
+          } }, icon('refresh'), 'Ескі бағаларды түзету')))) : null);
   }
 
   clear(root,

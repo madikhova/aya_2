@@ -52,12 +52,16 @@ def overview():
         f"SUM(CASE WHEN r.verdict = 'genuine' THEN 1 ELSE 0 END) AS confirmed_genuine, "
         f"SUM(CASE WHEN r.level <> 'low' AND r.verdict IS NULL AND i.status IN ({marks}) THEN 1 ELSE 0 END) AS pending "
         f"{base}", (*OPEN_STATUSES, since))
+    # Әдепкі бойынша тек тексеруді күтетіндер (ашық, шешім жоқ); ?show=all — барлығы
+    show_all = request.args.get("show") == "all"
+    pending_sql = "" if show_all else f"AND r.verdict IS NULL AND i.status IN ({marks}) "
+    pending_args = () if show_all else tuple(OPEN_STATUSES)
     flagged = db.query(
         "SELECT r.*, i.id, i.id + 10000 AS number, i.address, i.district, i.status, i.created_at, "
         "t.name_kk AS type_name, u.full_name AS citizen_name "
         "FROM incident_risk r JOIN incidents i ON i.id = r.incident_id JOIN incident_types t ON t.id = i.type_id "
-        "JOIN users u ON u.id = i.citizen_id WHERE r.level <> 'low' AND i.created_at >= ? "
-        "ORDER BY r.verdict IS NOT NULL, r.score DESC, i.id DESC LIMIT 50", (_ago(72),))
+        f"JOIN users u ON u.id = i.citizen_id WHERE r.level <> 'low' AND i.created_at >= ? {pending_sql}"
+        "ORDER BY r.verdict IS NOT NULL, r.score DESC, i.id DESC LIMIT 50", (_ago(72), *pending_args))
     for row in flagged:
         pub = antifraud.public(row)
         for k in ("ip_hash", "text_fp", "user_agent", "ip", "device", "client_tz", "location_source", "gps_accuracy",
@@ -79,6 +83,7 @@ def overview():
             "LEFT JOIN users u ON u.id = a.user_id WHERE a.action IN ('account_locked', 'login_new_device') "
             "ORDER BY a.id DESC LIMIT 10"),
         "campaigns": antifraud.active_campaigns(24),
+        "show_all": show_all,
         "flagged": flagged,
     })
 
@@ -243,3 +248,12 @@ def restore_tamper():
     n = get_db().execute("UPDATE audit_logs SET details = ? WHERE action = 'tamper_demo' AND details = ?",
                          (TAMPER_ORIGINAL, TAMPER_FORGED))
     return jsonify({"ok": True, "restored": n})
+
+
+@bp.post("/security/repair")
+@roles_required("admin")
+def repair_scores():
+    """Прокси адресі жазылып қалған (IP қате анықталған) өтініштердің бағасын түзету."""
+    n = antifraud.repair_proxy_records()
+    audit("risk_repaired", "security", None, details=str(n))
+    return jsonify({"ok": True, "fixed": n})
