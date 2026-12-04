@@ -22,7 +22,7 @@ async function crudPage(root, cfg) {
 
   async function load() {
     if (cfg.paged !== false) setHashQuery(p);
-    const res = await get(cfg.list, cfg.paged === false ? cfg.query : { ...p, per_page: 15, ...(cfg.query || {}) });
+    const res = await get(cfg.list, cfg.paged === false ? cfg.query : { ...p, per_page: 15, ...(typeof cfg.query === 'function' ? cfg.query(p) : cfg.query || {}) });
     if (cfg.onLoad) cfg.onLoad(res);
     const cols = [...cfg.columns];
     if (cfg.edit || cfg.remove) {
@@ -229,7 +229,8 @@ export async function emailsView(root) {
   let smtpInfo = h('div');
   await crudPage(root, {
     title: 'Хаттар журналы', list: '/admin/emails', search: 'Email немесе тақырып', sortDefault: ['created_at', 'desc'],
-    filters: [['kind', 'Барлық түр', MAIL_KINDS]],
+    filters: [['kind', 'Барлық түр', MAIL_KINDS], ['view', 'Біріктіріп көрсету', [['all', 'Әр хат бөлек']]]],
+    query: (p) => ({ group: p.view === 'all' ? '' : '1' }),
     onLoad: (res) => {
       const next = h('div', { class: `notice ${res.smtp_configured ? 'success' : ''}` }, icon('mail'), ' ',
         res.smtp_configured ? 'SMTP бапталған: хаттар нақты email-ге жіберіледі.'
@@ -238,10 +239,16 @@ export async function emailsView(root) {
       smtpInfo = next;
     },
     columns: [
-      { key: 'created_at', label: 'Уақыты', sortable: true, render: (r) => fmtDate(r.created_at) },
+      { key: 'created_at', label: 'Уақыты', sortable: true, render: (r) => r.count > 1
+        ? h('div', {}, fmtDate(r.created_at), h('div', { class: 'small muted' }, `${fmtDate(r.first_at)} бастап`))
+        : fmtDate(r.created_at) },
       { key: 'to_email', label: 'Кімге' },
-      { key: 'subject', label: 'Тақырып', render: (r) => h('details', {}, h('summary', {}, r.subject),
-        h('pre', { class: 'mail-body', 'data-no-i18n': '' }, r.body)) },
+      { key: 'subject', label: 'Тақырып', render: (r) => r.letters
+        ? h('details', {}, h('summary', {}, r.subject, ' ', r.count > 1 ? h('span', { class: 'chip mail-count' }, `${r.count} хат`) : null),
+          h('div', { class: 'mail-letters' }, r.letters.map((l) => h('div', { class: 'mail-letter' },
+            h('div', { class: 'small muted' }, fmtDate(l.created_at), ' · ', (MAIL_STATUS[l.status] || [l.status])[0]),
+            h('pre', { class: 'mail-body', 'data-no-i18n': '' }, l.body)))))
+        : h('details', {}, h('summary', {}, r.subject), h('pre', { class: 'mail-body', 'data-no-i18n': '' }, r.body)) },
       { key: 'status', label: 'Күйі', render: (r) => {
         const [label, cls] = MAIL_STATUS[r.status] || [r.status, ''];
         return h('span', { class: `badge ${cls}`, title: r.error || '' }, label);

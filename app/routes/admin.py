@@ -229,10 +229,36 @@ def email_outbox():
         where.add("(LOWER(m.to_email) LIKE ? ESCAPE '\\' OR LOWER(m.subject) LIKE ? ESCAPE '\\')", like(q), like(q))
     from ..mailer import smtp_configured
 
+    if request.args.get("group") == "1":
+        result = _grouped_emails(where, lp)
+        result["smtp_configured"] = smtp_configured()
+        return jsonify(result)
     result = paginate(get_db(), "SELECT m.id, m.to_email, m.subject, m.body, m.kind, m.status, m.error, m.created_at",
                       "FROM email_outbox m", where, lp)
     result["smtp_configured"] = smtp_configured()
     return jsonify(result)
+
+
+def _grouped_emails(where: Where, lp) -> dict:
+    """Бір адамға бір тақырыппен кеткен хаттарды бір жолға біріктіреді (ішінде — әр хат бөлек)."""
+    db = get_db()
+    sort_sql = {"created_at": "MAX(m.created_at)", "kind": "MAX(m.kind)"}.get(lp.sort, "MAX(m.created_at)")
+    group_sql = f"FROM email_outbox m{where.sql} GROUP BY m.to_email, m.subject"
+    total = db.scalar(f"SELECT COUNT(*) AS c FROM (SELECT 1 AS x {group_sql}) g", where.params)
+    rows = db.query(
+        f"SELECT MAX(m.id) AS id, m.to_email, m.subject, MAX(m.kind) AS kind, COUNT(*) AS count, "
+        f"MIN(m.created_at) AS first_at, MAX(m.created_at) AS created_at {group_sql} "
+        f"ORDER BY {sort_sql} {lp.order.upper()}, MAX(m.id) DESC LIMIT ? OFFSET ?",
+        [*where.params, lp.per_page, lp.offset])
+    for r in rows:
+        r["letters"] = db.query(
+            "SELECT id, body, status, error, created_at FROM email_outbox WHERE to_email = ? AND subject = ? "
+            "ORDER BY created_at DESC, id DESC LIMIT 50", (r["to_email"], r["subject"]))
+        latest = r["letters"][0] if r["letters"] else {}
+        r["status"], r["error"], r["body"] = latest.get("status"), latest.get("error"), latest.get("body")
+    pages = (total + lp.per_page - 1) // lp.per_page if total else 0
+    return {"items": rows, "meta": {"page": lp.page, "per_page": lp.per_page, "total": total, "pages": pages,
+                                    "sort": lp.sort, "order": lp.order}, "grouped": True}
 
 
 @bp.get("/admin/system")

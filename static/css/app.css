@@ -624,3 +624,8 @@ table.kv td { padding: .3rem 0; }
 .campaign .chip.struck { text-decoration: line-through; opacity: .6; }
 tr.clickable { cursor: pointer; }
 tr.clickable:hover td { background: var(--card-2); }
+
+/* хаттар журналы: біріктірілген хаттар */
+.mail-count { margin-left: .35rem; font-size: .72rem; padding: .05rem .5rem; }
+.mail-letters { display: flex; flex-direction: column; gap: .6rem; margin-top: .5rem; }
+.mail-letter { border-left: 2px solid var(--border, #2a3550); padding-left: .6rem; }

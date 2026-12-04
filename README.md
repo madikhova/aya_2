@@ -101,7 +101,7 @@ docker compose up -d --build
 ## Тесттер
 
 ```bash
-pytest                                  # 161 тест: unit + integration
+pytest                                  # 162 тест: unit + integration
 pytest --cov=app --cov-report=term      # қамту пайызымен
 python scripts/smoke_test.py http://localhost:5000   # іске қосылған серверді тексеру
 k6 run loadtest/k6.js                   # жүктеме тесті (PROFILE=smoke|load|stress)
@@ -168,7 +168,7 @@ qamqor/
 | Іздеу және сүзгі | өтініштер, пайдаланушылар, патрульдер, камералар, аудит |
 | Сұрыптау және беттеу | `app/listing.py`, сұрыптау тек ақ тізім бойынша |
 | Логтау және мониторинг | JSON-логтар, дерекқордағы аудит, `/api/metrics`, `/api/health`, Grafana, ескертулер |
-| Тесттер | 161 pytest-тест (unit + integration), CI-да PostgreSQL-ге қарсы smoke және k6 |
+| Тесттер | 162 pytest-тест (unit + integration), CI-да PostgreSQL-ге қарсы smoke және k6 |
 | Қауіпсіздік | scrypt, 2FA (TOTP), құпиясөзді қауіпсіз қалпына келтіру, енгізуді тазалау, параметрленген сұраулар, CSP, CSRF, rate limit, файлдарды қолтаңба бойынша тексеру; жалған/үйлестірілген хабарламаларды анықтау (тәуекел бағасы, шабуыл науқандары, IP бұғаттау) |
 | Деплой | Render: https://qamqor-2c5u.onrender.com, `render.yaml` (Blueprint), `main`-ден автоматты деплой |
 | Docker | `Dockerfile`, `docker-compose.yml` |

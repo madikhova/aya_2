@@ -256,3 +256,22 @@ def test_shared_demo_accounts_are_locked(app, client, db):
     r = client.post("/api/auth/password/forgot", json={"email": "operator@qamqor.kz"})
     assert r.status_code == 200
     assert db.scalar("SELECT COUNT(*) AS c FROM password_resets") == 0
+
+
+def test_email_log_grouped(as_, db):
+    for i in range(3):
+        db.execute("INSERT INTO email_outbox (to_email, subject, body, kind, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                   ("same@test.kz", "№10001 өтініш: мәртебе өзгерді", f"хат {i}", "incident_status", "logged",
+                    f"2026-12-01T10:0{i}:00Z"))
+    db.execute("INSERT INTO email_outbox (to_email, subject, body, kind, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+               ("other@test.kz", "№10002 өтініш: мәртебе өзгерді", "бөлек", "incident_status", "logged",
+                "2026-12-01T11:00:00Z"))
+    admin = as_("admin")
+    flat = admin.get("/api/admin/emails").json
+    assert flat["meta"]["total"] == 4
+    res = admin.get("/api/admin/emails?group=1").json
+    assert res["grouped"] is True and res["meta"]["total"] == 2
+    same = next(r for r in res["items"] if r["to_email"] == "same@test.kz")
+    assert same["count"] == 3 and [l["body"] for l in same["letters"]] == ["хат 2", "хат 1", "хат 0"]
+    assert same["first_at"] < same["created_at"] and same["status"] == "logged"
+    assert res["items"][0]["to_email"] == "other@test.kz"  # соңғы хат бірінші
