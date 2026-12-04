@@ -55,6 +55,23 @@ def text_fingerprint(text: str) -> str:
 log = logging.getLogger("qamqor.security")
 KZ_TIMEZONES = {"Asia/Almaty", "Asia/Aqtobe", "Asia/Aqtau", "Asia/Atyrau", "Asia/Oral", "Asia/Qostanay",
                 "Asia/Qyzylorda", "Asia/Astana"}
+# 2024 жылдан бері бүкіл Қазақстан UTC+5. Windows/Android көбіне қазақстандық құрылғыға «көрші» атауды
+# қояды (Asia/Tashkent, Asia/Yekaterinburg...), сондықтан атауға емес, ығысуға қараймыз.
+# UTC+6 — ескі баптаулы құрылғылар (2024 жылға дейінгі Алматы уақыты).
+KZ_OFFSETS_MIN = {300, 360}
+
+
+def is_kz_timezone(tz: str) -> bool:
+    if tz in KZ_TIMEZONES:
+        return True
+    try:
+        from zoneinfo import ZoneInfo
+
+        offset = datetime.now(ZoneInfo(tz)).utcoffset()
+    except Exception:  # белгісіз атау немесе жүйеде tz дерекқоры жоқ
+        return False
+    return offset is not None and int(offset.total_seconds() // 60) in KZ_OFFSETS_MIN
+
 BOT_UA = re.compile(r"python|curl|wget|httpie|postman|insomnia|go-http|java/|okhttp|axios|node-fetch|scrapy|"
                     r"headless|phantom|selenium|puppeteer|playwright|bot\b|spider|crawl", re.I)
 
@@ -187,7 +204,7 @@ def assess(incident_id: int, ip: str, user_agent: str = "", client: dict | None 
     if not staff:
         if device["is_bot"]:
             add(25, "bot_client", f"Өтініш браузерден емес, автоматты скрипттен жіберілген ({device['browser']})")
-        if tz and tz not in KZ_TIMEZONES:
+        if tz and not is_kz_timezone(tz):
             add(10, "foreign_tz", f"Құрылғының уақыт белдеуі Қазақстаннан тыс: {tz}")
         if user["created_at"] >= _ago(60):
             add(20, "new_account", "Аккаунт 1 сағаттан аз уақыт бұрын тіркелген")

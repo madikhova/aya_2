@@ -195,3 +195,11 @@ def test_lockout_works_when_proxy_hop_changes(app, client, users):
                         headers={"CF-Connecting-IP": "5.6.7.8", "X-Forwarded-For": f"5.6.7.8, 172.68.10.{i}, 10.1.1.{i}"})
         codes.append(r.status_code)
     assert codes[-2:] == [423, 423]
+
+
+def test_neighbour_timezone_with_kz_offset_is_not_foreign():
+    """Қазақстандық құрылғыда жиі Asia/Tashkent немесе Asia/Yekaterinburg тұрады (UTC+5) — бұл күдікті емес."""
+    for tz in ("Asia/Almaty", "Asia/Tashkent", "Asia/Yekaterinburg", "Asia/Bishkek"):
+        assert antifraud.is_kz_timezone(tz), tz
+    for tz in ("Europe/Amsterdam", "America/New_York", "Жоқ/Белдеу"):
+        assert not antifraud.is_kz_timezone(tz), tz
