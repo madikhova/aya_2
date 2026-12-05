@@ -75,7 +75,7 @@ jobs:
           cat pip-audit.txt
       # Контейнер образын сканерлеу: ОЖ пакеттері мен Python кітапханаларындағы CRITICAL/HIGH осалдықтар
       - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -164,7 +164,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           push: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
