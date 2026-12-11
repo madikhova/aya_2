@@ -24,7 +24,7 @@ jobs:
         with: { python-version: "${{ env.PYTHON_VERSION }}" }
       - run: pip install ruff
       - run: ruff check .
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with: { node-version: "20" }
       - name: Check JS syntax
         run: for f in static/js/*.js static/js/views/*.js; do cp "$f" /tmp/c.mjs && node --check /tmp/c.mjs || exit 1; done
